@@ -43,6 +43,8 @@ Você (Roma, vermelho) contra 17 civilizações bot num mundo de 72 regiões.
 - **S** constrói um **silo** na região selecionada. **B** entra na mira da **bomba**: clique em qualquer região do mundo (Esc cancela). Todos são avisados, há contagem de 12 segundos, e a região atingida é arrasada: vira terra livre e o dono perde 30% da reserva.
 - **N** compra um **navio de guerra** para a região selecionada (até 4). Ele fica no mar e atira sozinho em transportes e navios inimigos no alcance. Clique no navio e depois num ponto do mar para movê-lo.
 - Os soldados andam só por terra, contornando baías; para atravessar o mar embarcam num barco e desembarcam do outro lado.
+- **Combate:** o ataque vence se for maior que a defesa da terra. Defesa de terra livre é a guarda dela; defesa de civilização é o bônus do forte mais 30% da reserva do dono. A placa sobre cada terra atacável mostra a defesa: verde se o ataque escolhido vence, vermelha se perde.
+- **H** abre a ajuda; **C** volta a câmera para a sua capital. Um painel de objetivo guia os primeiros passos.
 - **Espaço** pausa; **+** e **-** aceleram e desaceleram (para teste).
 - Nos primeiros 2 minutos e meio há **proteção**: só dá para tomar terra de tribo livre.
 - Vence quem dominar 60% do mundo, ou quem tiver mais regiões aos 35 minutos.
