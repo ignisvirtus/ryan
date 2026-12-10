@@ -38,6 +38,7 @@ Você entra numa partida com dezenas de civilizações espalhadas por um mapa de
 | `03_fim_de_jogo.png` | Castelo nível 4 sob cerco, nuke caindo, dragão e magos |
 | `04_forte_niveis.png` | O forte do jogador nos quatro níveis |
 | `05_mira_nuke.png` | Proposta de marcação do alvo da nuke |
+| `06_mapa_visao_afastada.png` | A tela principal: o mapa com regiões por cor, fortes por nível, exércitos, navios e o painel de comando |
 
 São montagens de conceito, não telas do jogo. Defeitos conhecidos: nórdicos "andando sobre a água" na invasão naval, dragão pequeno e a mira da nuke ainda crua.
 
