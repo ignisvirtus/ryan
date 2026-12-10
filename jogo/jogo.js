@@ -100,6 +100,13 @@ function pintaRegiao(r){const [x0,y0,x1,y1]=r.caixa,w=x1-x0,h=y1-y0,im=gDono.cre
   const t=document.createElement('canvas');t.width=w;t.height=h;t.getContext('2d').putImageData(im,0,0);
   const masc=gDono.getImageData(x0,y0,w,h),md=masc.data;for(let y=0;y<h;y++){let q=(y+y0)*M.w+x0;for(let x=0;x<w;x++,q++)if(regId[q]===r.id){const p=(y*w+x)*4;md[p]=d[p];md[p+1]=d[p+1];md[p+2]=d[p+2];md[p+3]=d[p+3]}}
   gDono.putImageData(masc,x0,y0)}
+// máscara de cada região (feita na primeira vez) para lavar a terra com uma cor de leve
+const mascaras={};let rascunho=null;
+function lava(r,cor,alfa){const [x0,y0,x1,y1]=r.caixa,w=x1-x0,h=y1-y0;let m=mascaras[r.id];
+  if(!m){m=mascaras[r.id]=document.createElement('canvas');m.width=w;m.height=h;const x=m.getContext('2d'),im=x.createImageData(w,h),d=im.data;for(let y=0;y<h;y++){let q=(y+y0)*M.w+x0;for(let px=0;px<w;px++,q++)if(regId[q]===r.id)d[(y*w+px)*4+3]=255}x.putImageData(im,0,0)}
+  if(!rascunho)rascunho=document.createElement('canvas');if(rascunho.width<w||rascunho.height<h){rascunho.width=Math.max(rascunho.width,w);rascunho.height=Math.max(rascunho.height,h)}
+  const x=rascunho.getContext('2d');x.globalCompositeOperation='source-over';x.clearRect(0,0,w,h);x.fillStyle=cor;x.fillRect(0,0,w,h);x.globalCompositeOperation='destination-in';x.drawImage(m,0,0);
+  g.globalAlpha=alfa;g.drawImage(rascunho,0,0,w,h,x0,y0,w,h);g.globalAlpha=1}
 function pintaTudo(){gDono.clearRect(0,0,M.w,M.h);for(const r of regs)pintaRegiao(r);pintaMini()}
 function pintaMini(){const im=gMini.createImageData(mini.width,mini.height),d=im.data,kx=M.w/mini.width,ky=M.h/mini.height;
   for(let y=0;y<mini.height;y++)for(let x=0;x<mini.width;x++){const id=regId[Math.floor((y+.5)*ky)*M.w+Math.floor((x+.5)*kx)],p=(y*mini.width+x)*4;let c=[28,98,112];
@@ -266,6 +273,13 @@ function desenhaMundo(){
   const z=cam.z,vw=cv.width/z,vh=cv.height/z;g.fillStyle='#1c6270';g.fillRect(0,0,cv.width,cv.height);
   g.save();g.imageSmoothingEnabled=z<1;g.scale(z,z);g.translate(-Math.round(cam.x*z)/z,-Math.round(cam.y*z)/z);
   g.drawImage(terreno,0,0);g.drawImage(camadaDono,0,0);
+  // cores de leve: verde = você vence, vermelho = perde, vermelho piscando = sua terra sob ataque, claro = sob o mouse
+  {const eu=civs[JOGADOR],atq=Math.floor(eu.tropas*CFG.fracoes[fracI]),tt=performance.now()/1000,onda=.5+.5*Math.sin(tt*2.2),ve=r=>r.caixa[2]>cam.x&&r.caixa[0]<cam.x+vw&&r.caixa[3]>cam.y&&r.caixa[1]<cam.y+vh;
+    if(eu.vivo&&!fim)for(const r of regs){if(!ve(r))continue;
+      if(r.dono===JOGADOR){if(exercitos.some(e=>e.civ!==JOGADOR&&e.para===r.id)||lutas.some(l=>l.para===r.id&&l.civ!==JOGADOR))lava(r,'#ff3020',.18+.2*onda)}
+      else if(mirando){if(r.id===sobre)lava(r,'#ff3020',.32)}
+      else if(!r.luta&&!podeAtacar(JOGADOR,r))lava(r,atq>defesaDe(r)?'#38e048':'#f03a28',(atq>defesaDe(r)?.24:.2)+.08*onda)}
+    const s=regs[sobre];if(s&&!mirando&&ve(s))lava(s,'#ffffff',.14)}
   const x0=cam.x-80,x1=cam.x+vw+80,y0=cam.y-40,y1=cam.y+vh+130,t=performance.now()/1000,lista=[];
   // região sob o mouse e a selecionada: anel no chão
   for(const [id,cor] of [[sobre,mirando?'rgba(255,70,50,.95)':'rgba(255,255,255,.75)'],[selecionada,'rgba(255,220,90,.95)']]){const r=regs[id];if(!r)continue;g.strokeStyle=cor;g.lineWidth=2;g.beginPath();g.ellipse(r.x,r.y+16,46,15,0,0,7);g.stroke()}
