@@ -58,11 +58,12 @@ def folha3(n,cols=4,lins=2,esc=2,info=False):
             s=Image.fromarray(np.dstack([c.astype('uint8'),np.where(mm,255,0).astype('uint8')]),'RGBA'); out.append(s.resize((s.width*esc,s.height*esc),Image.NEAREST))
     return out
 
-def folha_obj(n,qtd,esc=2,limpa=True):  # limpa=False: folha com objeto roxo de verdade (cristal), não apaga o roxo
+def folha_obj(n,qtd,esc=2,limpa=True,roxo=False):  # roxo=True: a folha tem roxo claro de verdade (vela de mago); só o magenta puro é fundo
+#  # limpa=False: folha com objeto roxo de verdade (cristal), não apaga o roxo
     """objetos soltos numa folha: separa cada um pelo contorno (não pela grade de células), em ordem de leitura"""
     from scipy import ndimage
     im=np.array(Image.open(n+'.png').convert('RGB')); r,g,b=im[...,0].astype(int),im[...,1].astype(int),im[...,2].astype(int)
-    fundo=(r>170)&(b>170)&(g<110)&(abs(r-b)<70); H,W=fundo.shape
+    fundo=((r>225)&(b>225)&(g<70)) if roxo else ((r>170)&(b>170)&(g<110)&(abs(r-b)<70)); H,W=fundo.shape
     px,fx,sx=grade(im,1); py,fy,sy=grade(im,0)
     if abs(px-py)>.6: px,fx,py,fy,sx=grade_pura(im,fundo)
     xs=np.arange(fx+px/2,W,px); ys=np.arange(fy+py/2,H,py); A=np.zeros((len(ys),len(xs),3),int); F=np.zeros((len(ys),len(xs)))
@@ -70,7 +71,9 @@ def folha_obj(n,qtd,esc=2,limpa=True):  # limpa=False: folha com objeto roxo de 
         for j,x in enumerate(xs):
             y=min(y,H-2); x=min(x,W-2); y0,y1=int(round(y-py*.28)),int(round(y+py*.28))+1; x0,x1=int(round(x-px*.28)),int(round(x+px*.28))+1
             A[i,j]=np.median(im[y0:y1,x0:x1].reshape(-1,3),axis=0); F[i,j]=fundo[y0:y1,x0:x1].mean()
-    a=F<.5; ros=rosado(A)&a&limpa; viz=np.pad(a,1); borda=~(viz[:-2,1:-1]&viz[2:,1:-1]&viz[1:-1,:-2]&viz[1:-1,2:]); a=a&~(ros&borda); A[ros&~borda]=(34,26,30)
+    a=F<.5; ros=rosado(A)&a&limpa
+    if roxo: ros=(A[...,0]>205)&(A[...,2]>140)&(A[...,1]<135)&a   # sobra de magenta: mais vermelha que o roxo da vela
+    viz=np.pad(a,1); borda=~(viz[:-2,1:-1]&viz[2:,1:-1]&viz[1:-1,:-2]&viz[1:-1,2:]); a=a&~(ros&borda); A[ros&~borda]=(34,26,30)
     lb,k=ndimage.label(ndimage.binary_dilation(a,iterations=2)); tam=ndimage.sum(a,lb,range(1,k+1)); ids=np.argsort(tam)[::-1][:qtd]+1
     objs=[]
     for i in ids:

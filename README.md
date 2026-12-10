@@ -45,6 +45,7 @@ Você (Roma, vermelho) contra 17 civilizações bot num mundo de 72 regiões.
 - Os soldados andam só por terra, contornando baías; para atravessar o mar embarcam num barco e desembarcam do outro lado.
 - **Combate:** o ataque vence se for maior que a defesa da terra. Defesa de terra livre é a guarda dela; defesa de civilização é o bônus do forte mais 30% da reserva do dono. A placa sobre cada terra atacável mostra a defesa: verde se o ataque escolhido vence, vermelha se perde.
 - **H** abre a ajuda; **C** volta a câmera para a sua capital. Um painel de objetivo guia os primeiros passos.
+- **Povos:** a partida começa com a escolha entre Cidade (fortes mais baratos e resistentes; bomba), Nórdicos (barcos rápidos, saque ao conquistar; Martelo de Thor), Deserto (marcha rápida; tempestade de areia) e Magia (mais ouro, ataque à distância; dragão). Cada povo tem seu barco de transporte, seu navio de guerra, seu prédio e seu especial; os especiais têm o mesmo efeito da bomba. **P** volta à escolha.
 - **Espaço** pausa; **+** e **-** aceleram e desaceleram (para teste).
 - Nos primeiros 2 minutos e meio há **proteção**: só dá para tomar terra de tribo livre.
 - Vence quem dominar 60% do mundo, ou quem tiver mais regiões aos 35 minutos.
