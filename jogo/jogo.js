@@ -184,7 +184,7 @@ function ligaControles(){
   cv.addEventListener('mousedown',e=>{[rato.x,rato.y]=pos(e);rato.baixo=true;rato.arrastou=false;rato.ox=rato.x;rato.oy=rato.y;rato.cx=cam.x;rato.cy=cam.y});
   addEventListener('mousemove',e=>{[rato.x,rato.y]=pos(e);if(rato.baixo&&(rato.arrastou||Math.hypot(rato.x-rato.ox,rato.y-rato.oy)>6)){rato.arrastou=true;cam.x=rato.cx-(rato.x-rato.ox)/cam.z;cam.y=rato.cy-(rato.y-rato.oy)/cam.z;prende()}});
   addEventListener('mouseup',e=>{if(!rato.baixo)return;rato.baixo=false;if(rato.arrastou)return;clique(rato.x,rato.y)});
-  cv.addEventListener('wheel',e=>{e.preventDefault();const [mx,my]=mundoDe(rato.x,rato.y),z=e.deltaY<0?Math.min(3,cam.z+1):Math.max(1,cam.z-1);if(z===cam.z)return;cam.z=z;cam.x=mx-rato.x/z;cam.y=my-rato.y/z;prende()},{passive:false});
+  cv.addEventListener('wheel',e=>{e.preventDefault();const [mx,my]=mundoDe(rato.x,rato.y),min=Math.max(cv.width/M.w,cv.height/M.h),niv=[min,.5,.75,1,2,3].filter(v=>v>=min).sort((a,b)=>a-b);let i=niv.findIndex(v=>Math.abs(v-cam.z)<.01);if(i<0)i=niv.indexOf(1);const z=niv[Math.max(0,Math.min(niv.length-1,i+(e.deltaY<0?1:-1)))];if(z===cam.z)return;cam.z=z;cam.x=mx-rato.x/z;cam.y=my-rato.y/z;prende()},{passive:false});
   cv.addEventListener('contextmenu',e=>{e.preventDefault();mirando=false});
   addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k>='1'&&k<='4')fracI=+k-1;else if(k==='f')acaoForte();else if(k==='t')acaoTropa();else if(k==='s')acaoSilo();else if(k==='b')acaoBomba();else if(k==='escape')mirando=false;else if(k===' '){pausa=!pausa;e.preventDefault()}
     else if(k==='+'||k==='=')vel=Math.min(8,vel*2);else if(k==='-')vel=Math.max(1,vel/2);else if(k==='r'&&fim)novaPartida()})}
@@ -207,7 +207,7 @@ function clique(x,y){
 const QUADROS={R:{anda:[1,2,3],bate:[4,5]},D:{anda:[1,2,3],bate:[4,5]},M:{anda:[1,2,3],bate:[4,5]},N:{anda:[0,1],bate:[2,3]}};
 function desenhaMundo(){
   const z=cam.z,vw=cv.width/z,vh=cv.height/z;g.fillStyle='#1c6270';g.fillRect(0,0,cv.width,cv.height);
-  g.save();g.scale(z,z);g.translate(-Math.round(cam.x*z)/z,-Math.round(cam.y*z)/z);
+  g.save();g.imageSmoothingEnabled=z<1;g.scale(z,z);g.translate(-Math.round(cam.x*z)/z,-Math.round(cam.y*z)/z);
   g.drawImage(terreno,0,0);g.drawImage(camadaDono,0,0);
   const x0=cam.x-80,x1=cam.x+vw+80,y0=cam.y-40,y1=cam.y+vh+130,t=performance.now()/1000,lista=[];
   // região sob o mouse e a selecionada: anel no chão
@@ -234,7 +234,7 @@ function desenhaMundo(){
     const mx=b.x0+(ax-b.x0)*k,my=b.y0+(ay-b.y0)*k,alt=Math.sin(Math.PI*k)*170;sombra(mx,my,10+6*(1-Math.sin(Math.PI*k)));
     const f=P.OB[4];g.save();g.translate(Math.round(mx),Math.round(my-alt-f.h/2));g.scale(ax>b.x0?-1:1,k<.5?-1:1);g.drawImage(atlas,f.x,f.y,f.w,f.h,-f.w/2,-f.h/2,f.w,f.h);g.restore()}
   for(const x of explosoes){const e=x.t<.5?1+Math.floor(x.t*4):2;peca(g,'OB',6,x.x,x.y+6,e,false,x.t>2.4?Math.max(0,(3.2-x.t)/.8):1)}
-  g.restore();
+  g.restore();g.imageSmoothingEnabled=false;
   for(const x of explosoes)if(x.t<.3&&x.x>x0&&x.x<x1&&x.y>y0&&x.y<y1){g.fillStyle='rgba(255,250,225,'+(.8*(1-x.t/.3))+')';g.fillRect(0,0,cv.width,cv.height)}}
 function sombra(x,y,rx){g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(x,y,rx,rx*.3,0,0,7);g.fill()}
 
