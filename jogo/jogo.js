@@ -201,7 +201,7 @@ function explode(b){const alvo=regs[b.para],antigo=alvo.dono;explosoes.push({x:a
   alvo.nivel=Math.max(1,alvo.nivel-1);alvo.silo=false;alvo.guarda=0;if(antigo<0||antigo===b.civ)return;
   civs[antigo].tropas*=1-CFG.danoBomba;alvo.dono=-1;contaRegioes();pintaRegiao(alvo);pintaMini();
   if(antigo===JOGADOR)aviso(alvo.nome+' FOI ARRASADA!','#ff6a5a');caiu(antigo)}
-function evoluiForte(civ,id){const r=regs[id],c=civs[civ];if(!r||r.dono!==civ||r.nivel>=4)return false;const custo=CFG.custoForte[r.nivel];if(c.ouro<custo)return false;c.ouro-=custo;r.nivel++;return true}
+function evoluiForte(civ,id){const r=regs[id],c=civs[civ];if(!r||r.dono!==civ||r.nivel>=4)return false;const custo=CFG.custoForte[r.nivel];if(c.ouro<custo)return false;c.ouro-=custo;r.nivel++;r.obra=0;return true}
 function compraTropa(civ){const c=civs[civ];if(c.ouro<CFG.custoTropa)return false;c.ouro-=CFG.custoTropa;c.tropas=Math.min(teto(c)*1.25,c.tropas+CFG.loteTropa);return true}
 // ---- bots: juntam tropa, pegam o vizinho mais fraco, evoluem forte quando sobra ouro ----
 function pensaBot(c){const meus=regs.filter(r=>r.dono===c.i),t=teto(c);
@@ -220,6 +220,7 @@ function passo(dt){
   if(fim||pausa||intro)return;tempo+=dt;for(const f of flutua)f.t+=dt;flutua=flutua.filter(f=>f.t<4);passoGuia(dt);
   for(const c of civs){if(!c.vivo)continue;const t=teto(c);if(c.tropas<t)c.tropas=Math.min(t,c.tropas+((t-c.tropas)*CFG.cresce+t*.0025)*dt);c.ouro+=renda(c)*dt;if(c.recarga>0)c.recarga-=dt;
     if(c.bot&&(c.pensa-=dt)<=0){c.pensa=CFG.botPensa[0]+Math.random()*(CFG.botPensa[1]-CFG.botPensa[0]);pensaBot(c)}}
+  for(const r of regs)if(r.obra!=null&&(r.obra+=dt)>1.5)r.obra=null;
   for(const r of regs)if(r.dono<0){const m=CFG.guardaNeutra[r.nivel];if(r.guarda<m)r.guarda=Math.min(m,r.guarda+m*.01*dt)}
   passoNavios(dt);
   for(const e of exercitos){if(e.fim)continue;e.t+=dt;e.d+=(e.mar?CFG.velMar:CFG.velTerra)*dt;const p=posEm(e,e.d);if(Math.abs(p[0]-e.x)>.01)e.vx=p[0]-e.x;e.x=p[0];e.y=p[1];e.mar=tipoEm(e.x,e.y)<2;
@@ -289,7 +290,7 @@ function desenhaMundo(){
   if(selNavio){const n=selNavio;g.strokeStyle='rgba(255,220,90,.95)';g.lineWidth=2;g.beginPath();g.ellipse(n.x,n.y,34,11,0,0,7);g.stroke();g.strokeStyle='rgba(255,255,255,.35)';g.setLineDash([6,8]);g.beginPath();g.arc(n.x,n.y,CFG.navioAlcance,0,7);g.stroke();g.setLineDash([]);
     if(n.cam)for(let d=n.d+14;d<n.tot;d+=13){const [px,py]=posEm(n,d);g.fillStyle='#1e1814';g.fillRect(px-3,py-3,6,6);g.fillStyle='#ffe064';g.fillRect(px-2,py-2,4,4)}}
   for(const n of M.natureza)if(n[0]>x0&&n[0]<x1&&n[1]>y0&&n[1]<y1)lista.push([n[1],()=>peca(g,'NAT',n[2],n[0],n[1],1,!!n[3])]);
-  for(const r of regs)if(r.x>x0&&r.x<x1&&r.y>y0&&r.y<y1)lista.push([r.y+20,()=>{const c=fortes[r.dono][r.nivel-1];sombra(r.x,r.y+20,c.width*.42);if(r.silo){sombra(r.x+40,r.y+26,20);peca(g,'OB',5,r.x+40,r.y+28)}g.drawImage(c,Math.round(r.x-c.width/2),Math.round(r.y+20-c.height))}]);
+  for(const r of regs)if(r.x>x0&&r.x<x1&&r.y>y0&&r.y<y1)lista.push([r.y+20,()=>desenhaForte(r)]);
   for(const e of exercitos){if(e.x<x0||e.x>x1||e.y<y0||e.y>y1)continue;const q=QUADROS[civs[e.civ].tropa],esp=e.vx>0;
     const qtd=e.n>4000?5:e.n>1200?3:2;let barco=e.mar?[e.x,e.y]:null;   /* fila indiana pelo caminho: quem ainda está na água fica no barco */
     for(let i=0;i<qtd;i++){const [fx,fy0]=i?posEm(e,e.d-i*17):[e.x,e.y];if(tipoEm(fx,fy0)<2){if(!barco)barco=[fx,fy0];continue}const fy=fy0+(i%2?3:0),fr=q.anda[Math.floor(t*6+i)%q.anda.length];lista.push([fy,()=>{sombra(fx,fy,12);peca(g,civs[e.civ].tropa,fr,fx,fy,1,esp)}])}
@@ -322,6 +323,18 @@ function desenhaMundo(){
   for(const x of explosoes){const e=x.t<.5?1+Math.floor(x.t*4):2;peca(g,'OB',6,x.x,x.y+6,e,false,x.t>2.4?Math.max(0,(3.2-x.t)/.8):1)}
   g.restore();g.imageSmoothingEnabled=false;
   for(const x of explosoes)if(x.t<.3&&x.x>x0&&x.x<x1&&x.y>y0&&x.y<y1){g.fillStyle='rgba(255,250,225,'+(.8*(1-x.t/.3))+')';g.fillRect(0,0,cv.width,cv.height)}}
+// forte; ao subir de nível: o antigo treme com poeira de obra, o novo cai no lugar, quica, pisca branco e solta faíscas
+let rascForte=null;
+function desenhaForte(r){const base=r.y+20,o=r.obra,novo=fortes[r.dono][r.nivel-1];
+  if(r.silo){sombra(r.x+40,r.y+26,20);peca(g,'OB',5,r.x+40,r.y+28)}
+  if(o==null){sombra(r.x,base,novo.width*.42);g.drawImage(novo,Math.round(r.x-novo.width/2),Math.round(base-novo.height));return}
+  const poeira=(k,larg,n)=>{for(let i=0;i<n;i++){const a=i/n*6.283+i,d=larg*(.35+.75*k),px=r.x+Math.cos(a)*d,py=base-3+Math.sin(a)*d*.3-k*10*(i%3),s=Math.max(2,Math.round((1-k)*8/2)*2);g.fillStyle=i%2?'#e8dcc0':'#b8a88a';g.globalAlpha=Math.max(0,1-k*k);g.fillRect(Math.round(px-s/2),Math.round(py-s/2),s,s)}g.globalAlpha=1};
+  if(o<.4){const velho=fortes[r.dono][Math.max(0,r.nivel-2)],tr=Math.floor(o*30)%2?1:-1;sombra(r.x,base,velho.width*.42);g.drawImage(velho,Math.round(r.x-velho.width/2)+tr,Math.round(base-velho.height));poeira(o/.4,velho.width*.5,10);return}
+  const k=(o-.4)/.5,q=Math.min(1,k),cai=q<.55?(1-q/.55)*(1-q/.55)*26:q<.8?Math.sin((q-.55)/.25*Math.PI)*5:0,x=Math.round(r.x-novo.width/2),y=Math.round(base-novo.height-cai);
+  sombra(r.x,base,novo.width*.42*(1-cai/60));g.drawImage(novo,x,y);
+  const br=Math.max(0,1-k/1.1);if(br>0){if(!rascForte)rascForte=document.createElement('canvas');const c=rascForte;if(c.width<novo.width||c.height<novo.height){c.width=Math.max(c.width,novo.width);c.height=Math.max(c.height,novo.height)}const cx=c.getContext('2d');cx.globalCompositeOperation='source-over';cx.clearRect(0,0,c.width,c.height);cx.drawImage(novo,0,0);cx.globalCompositeOperation='source-in';cx.fillStyle='#fff';cx.fillRect(0,0,novo.width,novo.height);g.globalAlpha=br*.85;g.drawImage(c,0,0,novo.width,novo.height,x,y,novo.width,novo.height);g.globalAlpha=1}
+  if(q>=.55)poeira(Math.min(1,(o-.4-.275)/.5),novo.width*.55,12);
+  const f=(o-.65)/.85;if(f>0&&f<1){const cor=r.dono>=0?hex(civs[r.dono].cor.map(v=>Math.min(255,v*1.2+60))):'#fff';for(let i=0;i<8;i++){const px=r.x+((i*37)%novo.width)-novo.width/2,py=base-novo.height*.3-f*(30+i*5)-((i*13)%20),s=f<.6?4:2;g.fillStyle=i%2?'#ffe064':cor;g.globalAlpha=1-f;g.fillRect(Math.round(px)-s/2,Math.round(py)-s/2,s,s);g.fillRect(Math.round(px)-s/2-s,Math.round(py)-1,s*3,2);g.fillRect(Math.round(px)-1,Math.round(py)-s/2-s,2,s*3)}g.globalAlpha=1}}
 function sombra(x,y,rx){g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(x,y,rx,rx*.3,0,0,7);g.fill()}
 
 // ================= HUD =================
