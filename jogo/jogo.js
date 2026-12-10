@@ -36,7 +36,7 @@ const pv=civ=>POVOS[(civs[civ]||{}).tropa]||POVOS.R;
 const custoF=(civ,n)=>Math.round((CFG.custoForte[n]||0)*(pv(civ).forteCusto||1)/50)*50;
 // o povo vem do lugar onde a civilização nasce (floresta fica com os nórdicos até existir o povo da selva)
 const POVO_DO_BIOMA={neve:'N',tundra:'N',floresta:'N',deserto:'D',estepe:'D',roxo:'M',grama:'R',selva:'R',rocha:'R'};
-let escolha=true;
+let escolha=true,escSob=-1;
 // ================= estado =================
 const cv=document.getElementById('tela'),g=cv.getContext('2d');
 let M=null,atlas=null,terreno=null,regId=null,faixa=null,camadaDono=null,gDono=null,mini=null,gMini=null;
@@ -64,7 +64,7 @@ async function inicia(){
   for(const r of M.regioes)if(r.capital&&r.dono>=0){M.civs[r.dono].tropa=POVO_DO_BIOMA[r.bioma]||'R';M.civs[r.dono].nome=nomeRegiao(r.id)}
   preparaPecas();montaGrade();ajusta();novaPartida();
   addEventListener('resize',ajusta);ligaControles();requestAnimationFrame(laco)}
-function novaPartida(direto){escolha=!direto;if(escolha&&M){cam.z=Math.max(Math.min(cv.width/M.w,cv.height/M.h),.25);cam.x=M.w/2-cv.width/cam.z/2;cam.y=M.h/2-cv.height/cam.z/2;prende()}
+function novaPartida(direto){escolha=!direto;if(escolha&&M){cam.z=Math.max(cv.width/M.w,cv.height/M.h);cam.x=M.w/2-cv.width/cam.z/2;cam.y=M.h/2-cv.height/cam.z/2;prende()}
   civs=M.civs.map((c,i)=>({i,nome:c.nome,cor:c.cor,tropa:c.tropa,tropas:1200,ouro:300,vivo:true,recarga:0,bot:i!==JOGADOR,pensa:2+Math.random()*3,regioes:0}));
   regs=M.regioes.map(r=>({...r,nivel:r.capital?3:(r.dono>=0?1:(r.area>90000?2:1)),guarda:0,silo:false,nome:nomeRegiao(r.id),luta:false}));
   for(const r of regs){if(r.dono<0)r.guarda=CFG.guardaNeutra[r.nivel]}
@@ -290,7 +290,7 @@ function desenhaMundo(){
   g.drawImage(terreno,0,0);g.drawImage(camadaDono,0,0);
   // cores de leve: verde = você vence, vermelho = perde, vermelho piscando = sua terra sob ataque, claro = sob o mouse
   {const eu=civs[JOGADOR],atq=Math.floor(eu.tropas*CFG.fracoes[fracI]*(pv(JOGADOR).ataque||1)),tt=performance.now()/1000,onda=.5+.5*Math.sin(tt*2.2),ve=r=>r.caixa[2]>cam.x&&r.caixa[0]<cam.x+vw&&r.caixa[3]>cam.y&&r.caixa[1]<cam.y+vh;
-    if(escolha){const s=regs[sobre];if(s&&s.dono>=0)for(const r of regs)if(r.dono===s.dono&&ve(r))lava(r,'#ffffff',.22+.08*onda)}
+    if(escolha){g.fillStyle='rgba(12,20,28,.38)';g.fillRect(cam.x,cam.y,vw,vh);for(const r of regs)if(r.dono>=0&&ve(r))lava(r,hex(civs[r.dono].cor),r.dono===escSob?.62+.12*onda:.4);for(const r of regs)if(r.dono===escSob&&ve(r))lava(r,'#ffffff',.16)}
     else if(eu.vivo&&!fim)for(const r of regs){if(!ve(r))continue;
       if(r.dono===JOGADOR){if(exercitos.some(e=>e.civ!==JOGADOR&&e.para===r.id)||lutas.some(l=>l.para===r.id&&l.civ!==JOGADOR))lava(r,'#ff3020',.18+.2*onda)}
       else if(mirando){if(r.id===sobre)lava(r,'#ff3020',.32)}
@@ -374,12 +374,15 @@ function barra(x,y,frac,cor,icone,meta){const E=HUD,b=P.UI[0],m=barraMiolo;pecaX
   const f=P.UI[icone],k=Math.min(14/f.w,14/f.h)*E;g.drawImage(atlas,f.x,f.y,f.w,f.h,Math.round(x+b.h*E/2-f.w*k/2),Math.round(y+b.h*E/2-f.h*k/2),Math.round(f.w*k),Math.round(f.h*k));return x+b.w*E}
 function moedinha(x,y,E){const L=["0011100","0122210","1233321","1232321","1233321","0122210","0011100"],C={1:'#3c240a',2:'#e2a01e',3:'#ffd65a'};for(let r=0;r<7;r++)for(let c=0;c<7;c++)if(L[r][c]!=='0'){g.fillStyle=C[L[r][c]];g.fillRect(x+c*E,y+r*E,E,E)}}
 function desenhaHUD(){const E=HUD,eu=civs[JOGADOR],W=cv.width,H=cv.height,bar=P.UI[0],slot=P.UI[1],placa=P.UI[3];botoes=[];
-  if(escolha){const tt=performance.now()/1000,des=(grp,idx,px,py,s)=>{const f=P[grp]&&P[grp][idx];if(!f)return;g.drawImage(atlas,f.x,f.y,f.w,f.h,Math.round(px-f.w*s/2),Math.round(py-f.h*s),f.w*s,f.h*s)},marca=r=>{const c=civs[r.dono],S=cam.z<.45?Math.max(1,E-1):E,f=P[c.tropa][0],pw=f.w*S+6*E,ph=f.h*S+6*E;return{S,pw,ph,sx:(r.x-cam.x)*cam.z,sy:(r.y-cam.y)*cam.z}};
-    let sob=regs[sobre]?regs[sobre].dono:-1;for(const r of regs)if(r.capital&&r.dono>=0){const m=marca(r);if(rato.x>=m.sx-m.pw/2&&rato.x<m.sx+m.pw/2&&rato.y>=m.sy-m.ph-8*E&&rato.y<m.sy)sob=r.dono}
-    for(const r of regs){if(!r.capital||r.dono<0)continue;const c=civs[r.dono],{S,pw,ph,sx,sy}=marca(r),em=sob===r.dono,an=QUADROS[c.tropa].anda,fr=em?an[Math.floor(tt*6)%an.length]:0,py=sy-ph-8*E-(em?4*E:0);if(em){g.fillStyle='#ffe064';g.fillRect(sx-pw/2-3*E,py-3*E,pw+6*E,ph+6*E)}botoes.push({x:sx-pw/2,y:sy-ph-8*E,w:pw,h:ph+8*E,f:()=>escolhe(r.dono)});
-      g.fillStyle='#1a1410';g.fillRect(sx-pw/2-E,py-E,pw+2*E,ph+2*E);g.fillStyle=hex(c.cor);g.fillRect(sx-pw/2,py,pw,ph);g.fillStyle='#3a281c';g.fillRect(sx-pw/2+2*E,py+2*E,pw-4*E,ph-4*E);for(let i=0;i<5;i++){g.fillStyle='#1a1410';g.fillRect(sx-5*E+i*E,py+ph+E+i*E,(10-2*i)*E,E)}
-      des(c.tropa,fr,sx,py+ph-3*E,S)}
-    texto(g,'ESCOLHA ONDE NASCER',W/2,10*E,E*2,'#ffde6e',ESC,true);
+  if(escolha){const tt=performance.now()/1000,des=(grp,idx,px,py,s)=>{const f=P[grp]&&P[grp][idx];if(!f)return;g.drawImage(atlas,f.x,f.y,f.w,f.h,Math.round(px-f.w*s/2),Math.round(py-f.h*s),f.w*s,f.h*s)},
+    marca=r=>{const f=P[civs[r.dono].tropa][0];return{pw:f.w*E+8*E,ph:f.h*E+10*E,sx:(r.x-cam.x)*cam.z,sy:(r.y-cam.y)*cam.z+6*E}};
+    let sob=regs[sobre]?regs[sobre].dono:-1;for(const r of regs)if(r.capital&&r.dono>=0){const m=marca(r);if(rato.x>=m.sx-m.pw/2&&rato.x<m.sx+m.pw/2&&rato.y>=m.sy-m.ph&&rato.y<m.sy+4*E)sob=r.dono}escSob=sob;
+    const caps=regs.filter(r=>r.capital&&r.dono>=0).sort((a,b)=>a.y-b.y);
+    for(const r of caps){const c=civs[r.dono],{pw,ph,sx,sy}=marca(r),em=sob===r.dono,an=QUADROS[c.tropa].anda,fr=em?an[Math.floor(tt*7)%an.length]:0,pulo=em?Math.round(Math.abs(Math.sin(tt*5))*3)*E:0,rx=11*E,ry=4*E;
+      g.fillStyle='#1a1410';g.beginPath();g.ellipse(sx,sy,rx+E,ry+E,0,0,7);g.fill();g.fillStyle=em?'#ffe064':hex(c.cor);g.beginPath();g.ellipse(sx,sy,rx,ry,0,0,7);g.fill();g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(sx,sy,rx-3*E,ry-1.5*E,0,0,7);g.fill();
+      des(c.tropa,fr,sx,sy-pulo,E);botoes.push({x:sx-pw/2,y:sy-ph,w:pw,h:ph+4*E,f:()=>escolhe(r.dono)})}
+    {const s='ESCOLHA ONDE NASCER',w=s.length*6+26;nove(g,'UI2',2,Math.round(W/2-w*E/2),4*E,w,21,10,10,E)}
+    texto(g,'ESCOLHA ONDE NASCER',W/2,11*E,E,'#ffde6e',ESC,true);
     if(sob>=0&&rato.x>=0){const c=civs[sob],q=POVOS[c.tropa],cw=92,chh=74,tx=Math.max(0,Math.min(W-cw*E,rato.x+14)),ty=Math.max(0,Math.min(H-chh*E,rato.y+16));nove(g,'UI2',2,tx,ty,cw,chh,10,10,E);g.fillStyle=hex(c.cor);g.fillRect(tx+8*E,ty+8*E,(cw-16)*E,3*E);
       texto(g,q.nome,tx+cw*E/2,ty+15*E,E,CLARO,ESC,true);texto(g,q.lema,tx+cw*E/2,ty+25*E,E,'#96e896',ESC,true);des(q.icone[0],q.icone[1],tx+26*E,ty+(chh-8)*E,1);des(q.guerra[0],q.guerra[1],tx+64*E,ty+(chh-8)*E,1)}
     return}
