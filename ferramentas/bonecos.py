@@ -58,7 +58,7 @@ def folha3(n,cols=4,lins=2,esc=2,info=False):
             s=Image.fromarray(np.dstack([c.astype('uint8'),np.where(mm,255,0).astype('uint8')]),'RGBA'); out.append(s.resize((s.width*esc,s.height*esc),Image.NEAREST))
     return out
 
-def folha_obj(n,qtd,esc=2):
+def folha_obj(n,qtd,esc=2,limpa=True):  # limpa=False: folha com objeto roxo de verdade (cristal), não apaga o roxo
     """objetos soltos numa folha: separa cada um pelo contorno (não pela grade de células), em ordem de leitura"""
     from scipy import ndimage
     im=np.array(Image.open(n+'.png').convert('RGB')); r,g,b=im[...,0].astype(int),im[...,1].astype(int),im[...,2].astype(int)
@@ -70,7 +70,7 @@ def folha_obj(n,qtd,esc=2):
         for j,x in enumerate(xs):
             y=min(y,H-2); x=min(x,W-2); y0,y1=int(round(y-py*.28)),int(round(y+py*.28))+1; x0,x1=int(round(x-px*.28)),int(round(x+px*.28))+1
             A[i,j]=np.median(im[y0:y1,x0:x1].reshape(-1,3),axis=0); F[i,j]=fundo[y0:y1,x0:x1].mean()
-    a=F<.5; ros=rosado(A)&a; viz=np.pad(a,1); borda=~(viz[:-2,1:-1]&viz[2:,1:-1]&viz[1:-1,:-2]&viz[1:-1,2:]); a=a&~(ros&borda); A[ros&~borda]=(34,26,30)
+    a=F<.5; ros=rosado(A)&a&limpa; viz=np.pad(a,1); borda=~(viz[:-2,1:-1]&viz[2:,1:-1]&viz[1:-1,:-2]&viz[1:-1,2:]); a=a&~(ros&borda); A[ros&~borda]=(34,26,30)
     lb,k=ndimage.label(ndimage.binary_dilation(a,iterations=2)); tam=ndimage.sum(a,lb,range(1,k+1)); ids=np.argsort(tam)[::-1][:qtd]+1
     objs=[]
     for i in ids:

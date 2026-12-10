@@ -38,14 +38,15 @@ Você entra numa partida com dezenas de civilizações espalhadas por um mapa de
 | `03_fim_de_jogo.png` | Castelo nível 4 sob cerco, nuke caindo, dragão e magos |
 | `04_forte_niveis.png` | O forte do jogador nos quatro níveis |
 | `05_mira_nuke.png` | Proposta de marcação do alvo da nuke |
-| `06_mapa_visao_afastada.png` | A tela principal: o mapa com regiões por cor, fortes por nível, exércitos, navios e o painel de comando |
+| `06_tela_do_mapa.png` | A tela principal: um pedaço do mundo, com fortes por nível, exércitos, batalhas, navios, HUD e minimapa |
+| `07_mundo_inteiro.png` | O mundo todo visto de longe: 72 regiões, 18 civilizações |
 
 São montagens de conceito, não telas do jogo. Defeitos conhecidos: nórdicos "andando sobre a água" na invasão naval, dragão pequeno e a mira da nuke ainda crua.
 
 ## Arte (`arte/`)
 
-- `folhas/` — folhas de sprite (fundo magenta), uma por unidade ou grupo de objetos: legionário, oficial, dois nórdicos, guerreiro do deserto, mago, navios, forte em quatro níveis, dragão, míssil, silo, catapulta, torre de mago.
-- `cenarios/` — terrenos vazios (campo com estrada e praia, costa, planície) e um rascunho de mapa-múndi.
+- `folhas/` — folhas de sprite (fundo magenta), uma por unidade ou grupo de objetos: legionário, oficial, dois nórdicos, guerreiro do deserto, mago, navios, forte em quatro níveis, dragão, míssil, silo, catapulta, torre de mago, natureza (árvores, montanhas, pedras, cacto, cristal) e as peças do HUD.
+- `cenarios/` — terrenos vazios das cenas de batalha (campo com estrada e praia, costa, planície). O mapa-múndi não é imagem: é gerado por código (ver `ferramentas/terreno.py`).
 
 ### Regras de estilo
 
@@ -54,6 +55,7 @@ São montagens de conceito, não telas do jogo. Defeitos conhecidos: nórdicos "
 - Nunca gerar a cena inteira com os bonecos: cada unidade tem a sua folha e é colocada sobre o cenário.
 - Pelo menos dois tipos de soldado por tropa, para não parecer clone.
 - Nenhum pixel rosa ou roxo do fundo pode sobrar nos bonecos.
+- O mapa-múndi é gerado por código, com chão liso; a IA desenha só peças soltas (bonecos, construções, natureza, HUD), nunca a cena ou o mapa inteiro.
 
 ## Ferramentas (`ferramentas/`)
 
@@ -61,6 +63,12 @@ Python com Pillow, NumPy e SciPy.
 
 - `bonecos.py` — recorta as folhas. As folhas são desenhadas em blocos (cada "pixel" do desenho ocupa uns 5 a 7 pontos da imagem); `folha3` mede a grade e lê um bloco por pixel, o que mantém olhos e contornos certos. `folha_obj` separa objetos soltos pelo contorno. As duas limpam o rosa.
 - `compor.py` — coloca os sprites sobre um cenário, ordenados por profundidade, com sombra, e conta os pixels rosados do resultado.
+- `terreno.py` — gera o mundo por código: continentes e ilhas por ruído, biomas por latitude e umidade, chão liso em poucos tons, praia e água rasa. Cada semente dá um mundo diferente.
+- `mundo.py` — divide o mundo em regiões, distribui civilizações, fortes, natureza, exércitos e navios, e monta a tela com HUD e minimapa. `ESP` controla o espaço entre os fortes.
+- `hud.py` e `fonte.py` — o HUD montado com as peças das folhas e uma fonte em pixel 5x7 própria.
+- `mapa.py` — peças em comum (cores das civilizações, tingimento das bandeiras).
+
+Para rodar as ferramentas, as folhas precisam estar na mesma pasta dos scripts.
 
 ## Próximo passo
 
