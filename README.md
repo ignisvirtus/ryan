@@ -40,11 +40,12 @@ Você (Roma, vermelho) contra 17 civilizações bot num mundo de 72 regiões.
 - **Clicar numa região vizinha** (por terra ou do outro lado do mar) manda um exército com a porcentagem escolhida da sua reserva. Ele marcha (ou navega), luta no forte e toma a região se for mais forte que a defesa.
 - **1 a 4** (ou as placas embaixo): tamanho do ataque, 10, 25, 50 ou 75%.
 - **Clicar numa região sua** seleciona; **F** evolui o forte dela (mais defesa, mais tropa e mais ouro). **T** compra um lote de tropas.
+- **S** constrói um **silo** na região selecionada. **B** entra na mira da **bomba**: clique em qualquer região do mundo (Esc cancela). Todos são avisados, há contagem de 12 segundos, e a região atingida é arrasada: vira terra livre e o dono perde 30% da reserva.
 - **Espaço** pausa; **+** e **-** aceleram e desaceleram (para teste).
-- Nos primeiros 2 minutos há **proteção**: só dá para tomar terra de tribo livre.
+- Nos primeiros 2 minutos e meio há **proteção**: só dá para tomar terra de tribo livre.
 - Vence quem dominar 60% do mundo, ou quem tiver mais regiões aos 35 minutos.
 
-**O que ainda não tem:** online, navios de guerra, nuke, magia e dragões, equipamentos, diferença de regra entre civilizações, som.
+**O que ainda não tem:** online, navios de guerra, magia e dragões, equipamentos, diferença de regra entre civilizações, som.
 
 Os números do jogo ficam em `CFG`, no topo de `jogo/jogo.js`. Os dados do mundo são gerados por `ferramentas/exporta.py`.
 
