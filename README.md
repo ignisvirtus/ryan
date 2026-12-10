@@ -6,16 +6,28 @@ Jogo de estratégia online, ao vivo, em pixel art. Ainda não há código do jog
 
 Você entra numa partida com dezenas de civilizações espalhadas por um mapa de continentes e ilhas. Algumas são jogadores de verdade e o resto são bots. Cada um começa com uma região e um acampamento de madeira, e tem **35 minutos** para virar um império.
 
-- **Economia simples:** o único recurso é o ouro. Território dá ouro; ouro compra tropa, navio, nível do forte, silo e torre de magia. Sem madeira, ferro, comida nem árvore de tecnologia.
-- **Tropas automáticas, você é o general:** os exércitos marcham e lutam sozinhos. Você manda avançar, segurar, recuar ou cercar, e escolhe onde colocar reforço.
-- **Várias frentes ao mesmo tempo:** nunca há uma guerra só. Enquanto você cerca um castelo, alguém desembarca na sua costa.
-- **Forte que evolui:** acampamento → forte de madeira → fortaleza de pedra → castelo (no espírito de Clash of Clans e dos jogos de "upar o forte").
-- **Mar:** navios transportam tropas, bloqueiam portos e permitem invasões.
-- **Civilizações diferentes por região:** romanos, nórdicos, guerreiros do deserto, magos e outras.
-- **Fim de jogo:** o **silo** lança uma **nuke** (o mapa inteiro é avisado, com contagem regressiva sobre o alvo) e a **torre de magia** invoca **dragões**. São caros: quem guarda ouro para eles passa a partida com menos tropa.
-- **Vitória:** aos 35 minutos vence quem tiver mais território, ou antes, quem eliminar todos.
+**A tela é o mapa, e o mapa tem vida.** Um mundo dividido em regiões, visto de cima em pixel art. Em vez de só cor pintada, você vê as coisas acontecendo: os fortes de cada região, os soldadinhos marchando pelas estradas, as batalhas nas fronteiras e os navios no mar. Dá para afastar a câmera e ver o mundo, ou aproximar e ver a luta.
 
-Inspirações: Civilization (território), RoWorld do Roblox (economia, bombas, navegação, invasões, civilizações bot) e Clash of Clans (forte por níveis).
+### Como se joga
+
+- **Tropa é uma reserva que cresce sozinha.** Para atacar, você escolhe quanto mandar (10, 25, 50 ou 75%) e clica na região vizinha. Sai um exército daquele tamanho, que marcha, encontra os defensores e luta sozinho. Se vencer, cerca o forte; se derrubar o forte, a região muda para a sua cor.
+- **Várias frentes ao mesmo tempo:** enquanto um exército luta, você já mandou outros dois. O jogo é decidir onde pôr a força.
+- **Economia simples:** o único recurso é o ouro, que entra por segundo e cresce com o território. Sem madeira, ferro, comida nem árvore de tecnologia.
+- **Barra de compras**, tudo em ouro: tropa extra, navio, nível do forte, equipamento, silo, torre de magia.
+- **Forte que evolui:** acampamento → forte de madeira → fortaleza de pedra → castelo.
+- **Mar:** barcos levam tropas para outras terras, e navios de guerra disputam o mar.
+- **Civilizações diferentes por região,** cada uma com seus soldados: romanos, nórdicos, guerreiros do deserto, magos e outras.
+- **Bots** com nome, que propõem aliança e atacam.
+- **Proteção no começo:** nos primeiros minutos ninguém ataca jogador, só se expande.
+- **Fim de jogo:** o **silo** lança uma **nuke** (você clica no alvo, vê o raio da explosão, confirma, e o mundo inteiro é avisado) e a **torre de magia** invoca **dragões**. São caros: quem guarda ouro para eles passa a partida com menos tropa.
+- **Vitória:** por porcentagem do mundo dominada, ou quem tiver mais quando o relógio de 35 minutos zerar.
+
+### De onde vem cada coisa
+
+- **Ideia original:** civilizações por região, tropas visíveis lutando, forte por níveis, magia e dragões, equipamentos, partida de 35 minutos, visual em pixel art.
+- **Do RoWorld (Roblox):** reserva de tropas com ataque por porcentagem, ouro por segundo, barra de compras, barcos, nuke com aviso global, bots com aliança, proteção inicial, vitória por porcentagem do mundo.
+- **Do RoWorld ficou de fora:** o mapa-múndi real (o mundo é nosso), a pintura quadradinho por quadradinho (aqui se conquista a região inteira, tomando o forte) e o arsenal permanente comprado fora da partida.
+- **De Clash of Clans:** o forte que evolui de aparência a cada nível.
 
 ## Conceitos (`conceitos/`)
 
