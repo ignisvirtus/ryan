@@ -1,6 +1,6 @@
 # Jogo de guerra por território (nome provisório)
 
-Jogo de estratégia online, ao vivo, em pixel art. Ainda não há código do jogo: este repositório guarda a **ideia**, os **conceitos visuais** e as **peças de arte** já feitas.
+Jogo de estratégia online, ao vivo, em pixel art. Este repositório guarda a **ideia**, os **conceitos visuais**, as **peças de arte** e um **primeiro protótipo jogável** (você contra bots, ainda sem online).
 
 ## A ideia
 
@@ -28,6 +28,25 @@ Você entra numa partida com dezenas de civilizações espalhadas por um mapa de
 - **Do RoWorld (Roblox):** reserva de tropas com ataque por porcentagem, ouro por segundo, barra de compras, barcos, nuke com aviso global, bots com aliança, proteção inicial, vitória por porcentagem do mundo.
 - **Do RoWorld ficou de fora:** o mapa-múndi real (o mundo é nosso), a pintura quadradinho por quadradinho (aqui se conquista a região inteira, tomando o forte) e o arsenal permanente comprado fora da partida.
 - **De Clash of Clans:** o forte que evolui de aparência a cada nível.
+
+## Protótipo (`jogo/`)
+
+Você (Roma, vermelho) contra 17 civilizações bot num mundo de 72 regiões.
+
+**Como rodar:** na pasta `jogo`, `python -m http.server 7961` e abrir `http://localhost:7961`. (Precisa de servidor: o jogo carrega os arquivos de `dados/`.)
+
+**Como jogar**
+- **Arrastar** o mapa com o mouse; **roda do mouse** aproxima e afasta; clicar no **minimapa** leva a câmera até lá.
+- **Clicar numa região vizinha** (por terra ou do outro lado do mar) manda um exército com a porcentagem escolhida da sua reserva. Ele marcha (ou navega), luta no forte e toma a região se for mais forte que a defesa.
+- **1 a 4** (ou as placas embaixo): tamanho do ataque, 10, 25, 50 ou 75%.
+- **Clicar numa região sua** seleciona; **F** evolui o forte dela (mais defesa, mais tropa e mais ouro). **T** compra um lote de tropas.
+- **Espaço** pausa; **+** e **-** aceleram e desaceleram (para teste).
+- Nos primeiros 2 minutos há **proteção**: só dá para tomar terra de tribo livre.
+- Vence quem dominar 60% do mundo, ou quem tiver mais regiões aos 35 minutos.
+
+**O que ainda não tem:** online, navios de guerra, nuke, magia e dragões, equipamentos, diferença de regra entre civilizações, som.
+
+Os números do jogo ficam em `CFG`, no topo de `jogo/jogo.js`. Os dados do mundo são gerados por `ferramentas/exporta.py`.
 
 ## Conceitos (`conceitos/`)
 
