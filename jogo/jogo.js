@@ -327,7 +327,7 @@ function clique(x,y){
   const [wx,wy]=mundoDe(x,y);if(!mirando){const n=navios.find(n=>n.civ===JOGADOR&&Math.abs(wx-n.x)<28&&wy<n.y+10&&wy>n.y-46);if(n){selNavio=selNavio===n?null:n;return}}
   const id=regiaoEm(x,y);if(id<0){if(selNavio&&!mirando){if(!moveNavio(selNavio,wx,wy))aviso('O NAVIO NÃO CHEGA LÁ','#ffd25a')}else{selecionada=-1;mirando=false}return}const r=regs[id];selNavio=null;
   if(mirando){const m=podeBomba(JOGADOR,r);if(m)aviso(r.nome+': '+m,'#ffd25a');else{lancaBomba(JOGADOR,id);mirando=false}return}
-  if(r.dono===JOGADOR){selecionada=id;return}
+  if(r.dono===JOGADOR){selecionada=selecionada===id?-1:id;return}
   const motivo=podeAtacar(JOGADOR,r);if(motivo){aviso(r.nome+': '+motivo,'#ffd25a');return}
   if(!ataca(JOGADOR,id,CFG.fracoes[fracI]))aviso('TROPAS DE MENOS','#ff9a7a')}
 
@@ -474,21 +474,24 @@ function desenhaHUD(){const E=HUD,eu=civs[JOGADOR],W=cv.width,H=cv.height,bar=P.
   const fx=P.UI2[3];let ya=Math.max((sino.h+60)*E,yg+4*E);const meus=[...exercitos.filter(e=>e.civ===JOGADOR).map(e=>[regs[e.para],e.n,false]),...lutas.filter(l=>l.civ===JOGADOR).map(l=>[regs[l.para],l.n,true])].slice(0,6);
   for(const [r,n,lut] of meus){const nome=r.nome+' '+fmt(n),w=24+nome.length*6+12;nove(g,'UI2',3,4*E,ya,w,fx.h,12,3,E);const my=ya+fx.h*E/2;g.fillStyle=TINTA;g.fillRect(18*E,my-3*E,6*E,6*E);g.fillStyle=r.dono>=0?hex(civs[r.dono].cor):'#968c7d';g.fillRect(19*E,my-2*E,4*E,4*E);
     texto(g,nome,28*E,my-3*E,E,lut?'#96281e':TINTA,null);ya+=(fx.h+4)*E}
-  // base de baixo: tamanho do ataque e compras
-  const sel=regs[selecionada],iw=2*(placa.w+3)+7+6*(slot.w+4)-4+6,dw=iw+24,dh=slot.h+7+11+12,dx=Math.round(W/2-dw*E/2),dy=H-(dh+4)*E;nove(g,'UI2',0,dx,dy,dw,dh,14,10,E);
-  let x=dx+12*E;const ys=dy+7*E;
-  CFG.fracoes.forEach((f,i)=>{const px=x+(i%2)*(placa.w+3)*E,yy=ys+(2+(i>>1)*(placa.h+2))*E;pecaXY(g,'UI',3,px,yy,E);if(i===fracI){g.fillStyle='rgba(246,204,70,.85)';g.fillRect(px+3*E,yy+3*E,(placa.w-6)*E,(placa.h-6)*E)}
-    texto(g,Math.round(f*100)+'%',px+(placa.w/2+1)*E,yy+(placa.h/2-3)*E,E,TINTA,null,true);botoes.push({x:px,y:yy,w:placa.w*E,h:placa.h*E,f:()=>fracI=i})});
-  x+=(2*(placa.w+3)+7)*E;
-  const meu=pv(JOGADOR),dele=sel&&sel.dono===JOGADOR;let dicaB=null;
+  // base de baixo: UM painel por vez. Sem terra selecionada: tamanho do ataque e compras (só o que já está liberado). Com terra sua selecionada: as construções dela
+  const sel=regs[selecionada],meu=pv(JOGADOR),dele=sel&&sel.dono===JOGADOR,painel=dele&&!mirando;let dicaB=null;
+  const itens=[[eu.tropa,0,CFG.custoTropa,'T',acaoTropa,eu.ouro>=CFG.custoTropa]];
+  if(regs.some(r=>r.dono===JOGADOR&&r.silo))itens.push([meu.icone[0],meu.icone[1],CFG.custoBomba,'B',acaoBomba,mirando||!podeBomba(JOGADOR,null)]);
+  if(conta(eu,'porto'))itens.push([meu.guerra[0],meu.guerra[1],CFG.custoNavio,'N',acaoNavio,!podeNavio(JOGADOR,sel),'AFUNDA TRANSPORTES'],['AR',3,CFG.custoCerco,'V',()=>acaoNavio(true),!podeNavio(JOGADOR,sel,true),'CORTA O FORTE DA COSTA PELA METADE']);
+  if(conta(eu,'arsenal'))itens.push(['AR',4,ARMAS.cat.custo,'K',()=>acaoArma('cat'),!podeArma(JOGADOR,'cat'),ARMAS.cat.dica,eu.cat],['AR',2,ARMAS.ari.custo,'J',()=>acaoArma('ari'),!podeArma(JOGADOR,'ari'),ARMAS.ari.dica,eu.ari]);
+  const iw=2*(placa.w+3)+7+itens.length*(slot.w+4)-4,dw=iw+24,dh=slot.h+7+11+12,dx=Math.round(W/2-dw*E/2),dy=H-(dh+4)*E;
   const casa=(x,ys,grp,i,preco,tecla,f,pode,feito,dica,qt)=>{pecaXY(g,'UI',pode||feito?2:1,x,ys,E);const q=P[grp][i],k=Math.min((slot.w-10)/q.w,(slot.h-10)/q.h)*E;if(!pode&&!feito)g.globalAlpha=.55;g.drawImage(atlas,q.x,q.y,q.w,q.h,Math.round(x+slot.w*E/2-q.w*k/2),Math.round(ys+slot.h*E/2-q.h*k/2),Math.round(q.w*k),Math.round(q.h*k));g.globalAlpha=1;
     if(feito){const cx=x+(slot.w-11)*E,cy=ys+(slot.h-10)*E;g.fillStyle='#1a1410';g.fillRect(cx-E,cy-E,10*E,9*E);g.fillStyle='#4ad04a';for(let j=0;j<3;j++)g.fillRect(cx+j*E,cy+(3+j)*E,2*E,2*E);for(let j=0;j<5;j++)g.fillRect(cx+(3+j)*E,cy+(5-j)*E,2*E,2*E)}
     else{const sp=preco?fmt(preco):'-',w=(9+sp.length*6)*E;moedinha(x+slot.w*E/2-w/2,ys+(slot.h+3)*E,E);texto(g,sp,x+slot.w*E/2-w/2+9*E,ys+(slot.h+3)*E,E,pode?'#ffde6e':'#c8a890',ESC)}
     if(qt){g.fillStyle='#1a1410';g.fillRect(x+(slot.w-11)*E,ys+(slot.h-12)*E,9*E,10*E);texto(g,String(qt),x+(slot.w-9)*E,ys+(slot.h-10)*E,E,'#ffde6e',null)}
-    texto(g,tecla,x+4*E,ys+3*E,E,CLARO,ESC);botoes.push({x,y:ys,w:slot.w*E,h:slot.h*E,f});if(dica&&rato.x>=x&&rato.x<x+slot.w*E&&rato.y>=ys&&rato.y<ys+slot.h*E)dicaB=[dica,x+slot.w*E/2,ys]};
-  for(const [grp,i,preco,tecla,f,pode,dica,qt] of [[eu.tropa,0,CFG.custoTropa,'T',acaoTropa,eu.ouro>=CFG.custoTropa],[meu.icone[0],meu.icone[1],CFG.custoBomba,'B',acaoBomba,mirando||!podeBomba(JOGADOR,null)],[meu.guerra[0],meu.guerra[1],CFG.custoNavio,'N',acaoNavio,!podeNavio(JOGADOR,sel),'AFUNDA TRANSPORTES'],['AR',3,CFG.custoCerco,'V',()=>acaoNavio(true),!podeNavio(JOGADOR,sel,true),'CORTA O FORTE DA COSTA PELA METADE'],['AR',4,ARMAS.cat.custo,'K',()=>acaoArma('cat'),!podeArma(JOGADOR,'cat'),ARMAS.cat.dica,eu.cat],['AR',2,ARMAS.ari.custo,'J',()=>acaoArma('ari'),!podeArma(JOGADOR,'ari'),ARMAS.ari.dica,eu.ari]]){if(tecla==='K')x+=6*E;casa(x,ys,grp,i,preco,tecla,f,pode,false,dica,qt);x+=(slot.w+4)*E}
+    botoes.push({x,y:ys,w:slot.w*E,h:slot.h*E,f});if(dica&&rato.x>=x&&rato.x<x+slot.w*E&&rato.y>=ys&&rato.y<ys+slot.h*E)dicaB=[dica,x+slot.w*E/2,ys]};
+  if(!painel){nove(g,'UI2',0,dx,dy,dw,dh,14,10,E);let x=dx+12*E;const ys=dy+7*E;
+    CFG.fracoes.forEach((f,i)=>{const px=x+(i%2)*(placa.w+3)*E,yy=ys+(2+(i>>1)*(placa.h+2))*E;pecaXY(g,'UI',3,px,yy,E);if(i===fracI){g.fillStyle='rgba(246,204,70,.85)';g.fillRect(px+3*E,yy+3*E,(placa.w-6)*E,(placa.h-6)*E)}
+      texto(g,Math.round(f*100)+'%',px+(placa.w/2+1)*E,yy+(placa.h/2-3)*E,E,TINTA,null,true);botoes.push({x:px,y:yy,w:placa.w*E,h:placa.h*E,f:()=>fracI=i})});
+    x+=(2*(placa.w+3)+7)*E;for(const [grp,i,preco,tecla,f,pode,dica,qt] of itens){casa(x,ys,grp,i,preco,tecla,f,pode,false,dica,qt);x+=(slot.w+4)*E}}
   // painel da terra selecionada: forte, as quatro construções (com as vagas) e o prédio do especial
-  let dhp=0;if(dele&&!mirando){const pw=8*(slot.w+4)-4+12+24,ph=slot.h+7+11+20;dhp=ph+2;const px=Math.round(W/2-pw*E/2),py=dy-(ph+2)*E,yb=py+15*E;nove(g,'UI2',0,px,py,pw,ph,14,10,E);let bx=px+12*E;
+  let dhp=0;if(painel){const pw=8*(slot.w+4)-4+12+24,ph=slot.h+7+11+20;dhp=ph-dh;const px=Math.round(W/2-pw*E/2),py=H-(ph+4)*E,yb=py+15*E;nove(g,'UI2',0,px,py,pw,ph,14,10,E);let bx=px+12*E;
     casa(bx,yb,'FT',Math.min(3,sel.nivel),sel.nivel<4?custoF(JOGADOR,sel.nivel):0,'F',acaoForte,sel.nivel<4&&eu.ouro>=custoF(JOGADOR,sel.nivel),sel.nivel>=4,'FORTE: MAIS DEFESA');bx+=(slot.w+4+6)*E;
     const nv=vagas(sel),nu=usadas(sel),cx=bx+(6*(slot.w+4)-4)*E/2;for(let j=0;j<nv;j++){const qx=Math.round(cx+(j-nv/2)*9*E);g.fillStyle='#1a1410';g.fillRect(qx,py+5*E,7*E,7*E);g.fillStyle=j<nu?'#ffde6e':'#5a463a';g.fillRect(qx+E,py+6*E,5*E,5*E)}
     for(const k in OBRAS){const o=OBRAS[k];casa(bx,yb,o.grp||'OC',o.peca,custoO(JOGADOR,k),o.tecla,()=>acaoObra(k),!podeObra(JOGADOR,sel,k),sel.obras[k]!=null,o.dica);bx+=(slot.w+4)*E}bx+=6*E;
