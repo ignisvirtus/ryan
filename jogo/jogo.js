@@ -334,12 +334,13 @@ function desenhaMundo(){
   g.drawImage(terreno,0,0);g.drawImage(camadaDono,0,0);
   // cores de leve: verde = você vence, vermelho = perde, vermelho piscando = sua terra sob ataque, claro = sob o mouse
   {const eu=civs[JOGADOR],atq=Math.floor(eu.tropas*CFG.fracoes[fracI]*(pv(JOGADOR).ataque||1)),tt=performance.now()/1000,onda=.5+.5*Math.sin(tt*2.2),ve=r=>r.caixa[2]>cam.x&&r.caixa[0]<cam.x+vw&&r.caixa[3]>cam.y&&r.caixa[1]<cam.y+vh;
+    if(!escolha)for(const r of regs)if(r.dono>=0&&ve(r))lava(r,hex(civs[r.dono].cor),r.dono===JOGADOR?.42:.34);
     if(escolha){g.fillStyle='rgba(12,20,28,.38)';g.fillRect(cam.x,cam.y,vw,vh);for(const r of regs)if(r.dono>=0&&ve(r))lava(r,hex(civs[r.dono].cor),r.dono===escSob?.62+.12*onda:.4);for(const r of regs)if(r.dono===escSob&&ve(r))lava(r,'#ffffff',.16)}
     else if(pondo&&pondo!=='navio'){for(const r of regs)if(r.dono===JOGADOR&&ve(r))lava(r,podeObra(JOGADOR,r,pondo)?'#101010':'#38e048',podeObra(JOGADOR,r,pondo)?.3:.3+.1*onda)}
     else if(eu.vivo&&!fim)for(const r of regs){if(!ve(r))continue;
       if(r.dono===JOGADOR){if(exercitos.some(e=>e.civ!==JOGADOR&&e.para===r.id)||lutas.some(l=>l.para===r.id&&l.civ!==JOGADOR))lava(r,'#ff3020',.18+.2*onda)}
       else if(mirando){if(r.id===sobre)lava(r,'#ff3020',.32)}
-      else if(!r.luta&&!podeAtacar(JOGADOR,r))lava(r,atq>defV(r)?'#38e048':'#f03a28',(atq>defV(r)?.24:.2)+.08*onda)}
+      else if(r.dono<0&&!r.luta&&!podeAtacar(JOGADOR,r)&&atq>defV(r))lava(r,'#ffffff',.1+.08*onda)}
     const s=regs[sobre];if(s&&!mirando&&!escolha&&ve(s))lava(s,'#ffffff',.14)}
   const x0=cam.x-80,x1=cam.x+vw+80,y0=cam.y-40,y1=cam.y+vh+130,t=performance.now()/1000,lista=[];
   // região sob o mouse e a selecionada: anel no chão
