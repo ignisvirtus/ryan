@@ -354,6 +354,10 @@ function clique(x,y){
 
 // ================= desenho do mundo =================
 const QUADROS={R:{anda:[1,2,3],bate:[4,5]},D:{anda:[1,2,3],bate:[4,5]},M:{anda:[1,2,3],bate:[4,5]},S:{anda:[1,2,3],bate:[4,5]},T:{anda:[1,2,3],bate:[4,5]},N:{anda:[0,1],bate:[2,3]}};
+// lugar da luta: perto do forte, com os quatro lutadores em terra firme (nunca na água)
+function campo(r){if(r.campo)return r.campo;const pes=[[-40,14],[-22,0],[22,1],[40,15]];let m=null,dm=1e9;
+  for(let dy=-90;dy<=90;dy+=6)for(let dx=-90;dx<=90;dx+=6){const cx=r.x+dx,cy=r.y+dy;if(pes.some(([px,py])=>tipoEm(cx+px,cy+py)<2||tipoEm(cx+px,cy+py+5)<2||tipoEm(cx+px+(px<0?-10:10),cy+py)<2))continue;const d=Math.hypot(dx,dy-50)+(Math.abs(dx)<50&&dy<26&&dy>-40?200:0);if(d<dm){dm=d;m=[cx,cy]}}
+  return r.campo=m||[r.x,r.y+20]}
 function desenhaMundo(){
   const z=cam.z,vw=cv.width/z,vh=cv.height/z;g.fillStyle='#1c6270';g.fillRect(0,0,cv.width,cv.height);
   g.save();g.imageSmoothingEnabled=z<1;g.scale(z,z);g.translate(-Math.round(cam.x*z)/z,-Math.round(cam.y*z)/z);
@@ -402,11 +406,11 @@ function desenhaMundo(){
   for(const n of navios){if(n.x<x0||n.x>x1||n.y<y0||n.y>y1)continue;lista.push([n.y+10,()=>{const by=n.y+10+Math.sin(t*2.4+n.x)*1.5,c=n.cerco?casas2[n.civ][3]:galeras[n.civ];g.save();g.translate(Math.round(n.x),Math.round(by-c.height));if(n.cerco?!(n.vx>0):n.vx>0)g.scale(-1,1);g.drawImage(c,-Math.round(c.width/2),0);g.restore();g.fillStyle='#1a1410';g.fillRect(n.x-6,by-c.height-9,12,9);g.fillStyle=hex(civs[n.civ].cor);g.fillRect(n.x-5,by-c.height-8,10,7);
     if(n.vida<CFG.navioVida){g.fillStyle='#1e1814';g.fillRect(n.x-16,by+3,32,5);g.fillStyle=n.vida>40?'#6ad04a':'#e0482e';g.fillRect(n.x-15,by+4,30*Math.max(0,n.vida)/CFG.navioVida,3)}}])}
   for(const x of naufragios)lista.push([x.y,()=>peca(g,'NAV',3,x.x,x.y+x.t*4,1,false,Math.max(0,1-x.t/2.5))]);
-  for(const l of lutas){const r=regs[l.para];if(r.x<x0||r.x>x1||r.y<y0||r.y>y1)continue;const qa=QUADROS[civs[l.civ].tropa],td=l.dono>=0?civs[l.dono].tropa:'D',qd=QUADROS[td],k=Math.floor(t*5)%2,by=r.y+50;
-    for(const [dx,dy,i] of [[-22,0,0],[-40,14,1]])lista.push([by+dy,()=>{sombra(r.x+dx,by+dy,12);peca(g,civs[l.civ].tropa,qa.bate[(k+i)%2],r.x+dx,by+dy,1,true)}]);
-    for(const [dx,dy,i] of [[22,1,1],[40,15,0]])lista.push([by+dy,()=>{sombra(r.x+dx,by+dy,12);peca(g,td,qd.bate[(k+i)%2],r.x+dx,by+dy,1,false)}]);
-    for(const [civ,lado] of [[l.civ,-1],[l.dono,1]])if(civ>=0&&pv(civ).longe)lista.push([by+41,()=>{for(let i=0;i<3;i++){const q=(t*2.2+i/3)%1,px=r.x+lado*(34-q*34),py=by-22-Math.sin(q*3.14)*14-i*3;g.fillStyle='#1a1410';g.fillRect(px-3,py-3,6,6);g.fillStyle=pv(civ).longe===true?'#7af0ff':pv(civ).longe;g.fillRect(px-2,py-2,4,4);g.fillStyle='#fff';g.fillRect(px-1,py-1,2,2)}}]);
-    lista.push([by+40,()=>{if(k){g.fillStyle='#fff6c0';g.fillRect(r.x-3,by-26,6,6);g.fillStyle='#ffb030';g.fillRect(r.x-1,by-30,2,14);g.fillRect(r.x-7,by-24,14,2)}}])}
+  for(const l of lutas){const r=regs[l.para];if(r.x<x0||r.x>x1||r.y<y0||r.y>y1)continue;const qa=QUADROS[civs[l.civ].tropa],td=l.dono>=0?civs[l.dono].tropa:'D',qd=QUADROS[td],k=Math.floor(t*5)%2,[cx,by]=campo(r);
+    for(const [dx,dy,i] of [[-22,0,0],[-40,14,1]])lista.push([by+dy,()=>{sombra(cx+dx,by+dy,12);peca(g,civs[l.civ].tropa,qa.bate[(k+i)%2],cx+dx,by+dy,1,true)}]);
+    for(const [dx,dy,i] of [[22,1,1],[40,15,0]])lista.push([by+dy,()=>{sombra(cx+dx,by+dy,12);peca(g,td,qd.bate[(k+i)%2],cx+dx,by+dy,1,false)}]);
+    for(const [civ,lado] of [[l.civ,-1],[l.dono,1]])if(civ>=0&&pv(civ).longe)lista.push([by+41,()=>{for(let i=0;i<3;i++){const q=(t*2.2+i/3)%1,px=cx+lado*(34-q*34),py=by-22-Math.sin(q*3.14)*14-i*3;g.fillStyle='#1a1410';g.fillRect(px-3,py-3,6,6);g.fillStyle=pv(civ).longe===true?'#7af0ff':pv(civ).longe;g.fillRect(px-2,py-2,4,4);g.fillStyle='#fff';g.fillRect(px-1,py-1,2,2)}}]);
+    lista.push([by+40,()=>{if(k){g.fillStyle='#fff6c0';g.fillRect(cx-3,by-26,6,6);g.fillStyle='#ffb030';g.fillRect(cx-1,by-30,2,14);g.fillRect(cx-7,by-24,14,2)}}])}
   lista.sort((a,b)=>a[0]-b[0]);for(const o of lista)o[1]();
   for(const f of flechas){const k=f.t/.9;for(let i=0;i<5;i++){const px=f.x+50-i*4-k*40,py=f.y-60+k*85+i*7;if(k<.85){g.fillStyle='#1a1410';g.fillRect(px,py,3,7);g.fillStyle='#f0e6c8';g.fillRect(px+1,py,1,6)}}}
   for(const x of tiros){if(x.pedra){const k=x.t/.4,px=x.x0+(x.x1-x.x0)*k,py=x.y0+(x.y1-x.y0)*k-Math.sin(Math.PI*k)*70;if(k<.9)peca(g,'AR',5,px,py+8,.5);else peca(g,'AR',7,x.x1,x.y1+14,1,false,1-(k-.9)*6);continue}const k=x.t/.4,px=x.x0+(x.x1-x.x0)*k,py=x.y0+(x.y1-x.y0)*k-Math.sin(Math.PI*k)*22;g.fillStyle='#1a1410';g.fillRect(px-3,py-3,6,6);g.fillStyle='#5a5048';g.fillRect(px-2,py-3,3,2);if(k>.85){g.fillStyle='#fff6c0';g.fillRect(x.x1-5,x.y1-5,10,10)}}
@@ -558,5 +562,5 @@ function laco(agora){const dt=Math.min(.1,(agora-antes)/1000||0);antes=agora;
   // rolar a câmera encostando o mouse na borda não: só arrastar. Região sob o mouse:
   sobre=rato.arrastou?-1:regiaoEm(rato.x,rato.y);
   desenhaMundo();desenhaHUD();requestAnimationFrame(laco)}
-window.G={desenhaMundo,escolhe,JUSTO,refaz:()=>{refazCapitais();preparaPecas();novaPartida()},set obs(v){obs=v},OBRAS,constroi,podeObra,acaoPoe,nv,custoDe,get pondo(){return pondo},set sel(v){selecionada=v},get escolha(){return escolha},abreEscolha:()=>novaPartida(),POVOS,get jogador(){return JOGADOR},get regs(){return regs},get civs(){return civs},get exercitos(){return exercitos},get lutas(){return lutas},get bombas(){return bombas},get navios(){return navios},get mercantes(){return mercantes},compraNavio,moveNavio,caminho,tipoEm,get explosoes(){return explosoes},constroiSilo,lancaBomba,podeBomba,get tempo(){return tempo},get fim(){return fim},cam,CFG,passo,ataca,evoluiForte,compraTropa,novaPartida:()=>novaPartida(true),teto,renda,defesaDe,podeAtacar,set vel(v){vel=v},set pausa(v){pausa=v},set intro(v){intro=v},get guia(){return guia}};
+window.G={desenhaMundo,campo,tipoEm2:tipoEm,escolhe,JUSTO,refaz:()=>{refazCapitais();preparaPecas();novaPartida()},set obs(v){obs=v},OBRAS,constroi,podeObra,acaoPoe,nv,custoDe,get pondo(){return pondo},set sel(v){selecionada=v},get escolha(){return escolha},abreEscolha:()=>novaPartida(),POVOS,get jogador(){return JOGADOR},get regs(){return regs},get civs(){return civs},get exercitos(){return exercitos},get lutas(){return lutas},get bombas(){return bombas},get navios(){return navios},get mercantes(){return mercantes},compraNavio,moveNavio,caminho,tipoEm,get explosoes(){return explosoes},constroiSilo,lancaBomba,podeBomba,get tempo(){return tempo},get fim(){return fim},cam,CFG,passo,ataca,evoluiForte,compraTropa,novaPartida:()=>novaPartida(true),teto,renda,defesaDe,podeAtacar,set vel(v){vel=v},set pausa(v){pausa=v},set intro(v){intro=v},get guia(){return guia}};
 inicia().catch(e=>{console.error('[jogo]',e);g.fillStyle='#fff';g.font='16px monospace';g.fillText('Erro ao carregar: '+e,20,40)});
