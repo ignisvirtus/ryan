@@ -29,14 +29,14 @@ let JOGADOR=0;
 // ================= povos: cada um com sua vantagem, seus barcos e seu especial (todos equivalentes à bomba) =================
 const POVOS={
   R:{nome:'CIDADE',lema:'FORTES',transp:['NAV',2],guerra:['NAV',2],predio:['OB',5],icone:['OB',4],esp:'bomba',nomeEsp:'BOMBA',forteDef:1.4,forteCusto:.7},
-  N:{nome:'NÓRDICOS',lema:'MAR',portoCusto:.5,transp:['NV',0],guerra:['NV',4],predio:['PV',0],icone:['PV',1],esp:'martelo',nomeEsp:'MARTELO DE THOR',velMar:1.45,danoNoMar:.5,saque:700},
-  D:{nome:'DESERTO',lema:'VELOZ',transp:['NV',1],guerra:['NV',5],predio:['PV',4],icone:['PV',5],esp:'tornado',nomeEsp:'TEMPESTADE DE AREIA',velTerra:1.35,cresce:1.08},
-  M:{nome:'MAGIA',lema:'OURO',transp:['NV',2],guerra:['NV',6],predio:['OB',7],icone:['OB',0],esp:'dragao',nomeEsp:'DRAGÃO',sobra:.95,ouro:1.2,ataque:1.2,longe:true}};
+  N:{nome:'NÓRDICOS',lema:'MAR',portoCusto:.5,transp:['NV',0],guerra:['NV',4],predio:['PV',0],icone:['PV',1],esp:'martelo',nomeEsp:'MARTELO DE THOR',velMar:1.45,danoNoMar:.5,saque:700,ataque:1.15,cresce:1.08},
+  D:{nome:'DESERTO',lema:'VELOZ',transp:['NV',1],guerra:['NV',5],predio:['PV',4],icone:['PV',5],esp:'tornado',nomeEsp:'TEMPESTADE DE AREIA',velTerra:1.35,cresce:1.12},
+  M:{nome:'MAGIA',lema:'OURO',transp:['NV',2],guerra:['NV',6],predio:['OB',7],icone:['OB',0],esp:'dragao',nomeEsp:'DRAGÃO',sobra:.95,ouro:1.15,ataque:1.1,longe:true}};
 const pv=civ=>POVOS[(civs[civ]||{}).tropa]||POVOS.R;
 const custoF=(civ,n)=>Math.round((CFG.custoForte[n]||0)*(pv(civ).forteCusto||1)/50)*50;
 // o povo vem do lugar onde a civilização nasce (floresta fica com os nórdicos até existir o povo da selva)
 const POVO_DO_BIOMA={neve:'N',tundra:'N',floresta:'N',deserto:'D',estepe:'D',roxo:'M',grama:'R',selva:'R',rocha:'R'};
-let escolha=true,escSob=-1;
+let escolha=true,escSob=-1,obs=false;   // obs: partida só de bots, pra medir equilíbrio
 // construções: cada terra tem poucas vagas (2, capital 3); tudo se compra só com ouro e cada uma faz uma coisa
 const OBRAS={fab:{custo:2500,ouro:6,peca:0,tecla:'G',dica:'+6 OURO/S'},quartel:{custo:2000,teto:1500,peca:1,tecla:'Q',dica:'+1500 TROPAS'},porto:{custo:1500,peca:2,tecla:'O',dica:'ATAQUE POR MAR E NAVIOS'},muralha:{custo:1500,defesa:900,peca:3,tecla:'M',dica:'+900 DEFESA'},
   arsenal:{custo:2500,grp:'AR',peca:0,tecla:'A',dica:'LIBERA CATAPULTA E ARÍETE'},torre:{custo:1800,grp:'AR',peca:1,tecla:'W',dica:'MATA 15% DE QUEM ATACA'}};
@@ -78,7 +78,7 @@ async function inicia(){
   addEventListener('resize',ajusta);ligaControles();requestAnimationFrame(laco)}
 function novaPartida(direto){escolha=!direto;if(escolha&&M){cam.z=Math.max(cv.width/M.w,cv.height/M.h);cam.x=M.w/2-cv.width/cam.z/2;cam.y=M.h/2-cv.height/cam.z/2;prende()}
   civs=M.civs.map((c,i)=>({i,nome:c.nome,cor:c.cor,tropa:c.tropa,tropas:1200,ouro:300,cat:0,ari:0,vivo:true,recarga:0,bot:i!==JOGADOR,pensa:2+Math.random()*3,regioes:0}));
-  regs=M.regioes.map(r=>({...r,nivel:r.capital?3:(r.dono>=0?1:(r.area>90000?2:1)),guarda:0,silo:false,nome:nomeRegiao(r.id),luta:false,obras:r.capital&&r.dono>=0&&r.mar.length?{porto:9}:{}}));
+  regs=M.regioes.map(r=>({...r,dono:r.capital?r.dono:-1})).map(r=>({...r,nivel:r.capital?3:(r.area>90000?2:1),guarda:0,silo:false,nome:nomeRegiao(r.id),luta:false,obras:r.capital&&r.dono>=0&&r.mar.length?{porto:9}:{}}));
   for(const r of regs){if(r.dono<0)r.guarda=CFG.guardaNeutra[r.nivel]}
   flechas=[];exercitos=[];lutas=[];avisos=[];bombas=[];explosoes=[];mirando=false;navios=[];tiros=[];naufragios=[];selNavio=null;tempo=0;fim=null;selecionada=-1;intro=false;flutua=[];contaRegioes();guia={p:0,ini:civs[JOGADOR].regioes,forte:false,t:0};
   for(const c of civs){c.vivo=c.regioes>0;c.tropas=teto(c)*.5}
@@ -216,7 +216,7 @@ function resolve(l){const alvo=regs[l.para],at=civs[l.civ];alvo.luta=lutas.some(
 // ---- guia: um objetivo de cada vez, até o jogador pegar o jeito ----
 const GUIA=['CLIQUE NUMA PLACA VERDE','CONQUISTE MAIS TERRAS','CLIQUE NUMA TERRA SUA E CONSTRUA'];
 function passoGuia(dt){const eu=civs[JOGADOR],q=guia;if(q.p===0&&(eu.regioes>q.ini||exercitos.some(e=>e.civ===JOGADOR)))q.p=1;else if(q.p===1&&eu.regioes>=q.ini+2)q.p=2;else if(q.p===2&&q.forte)q.p=3}
-function caiu(i){if(i>=0&&civs[i].vivo&&civs[i].regioes===0){civs[i].vivo=false;aviso(civs[i].nome+' FOI ELIMINADA',i===JOGADOR?'#ff6a5a':'#f5eedc');if(i===JOGADOR)acaba(false,'SEU IMPÉRIO CAIU')}}
+function caiu(i){if(i>=0&&civs[i].vivo&&civs[i].regioes===0){civs[i].vivo=false;aviso(civs[i].nome+' FOI ELIMINADA',i===JOGADOR?'#ff6a5a':'#f5eedc');if(i===JOGADOR&&!obs)acaba(false,'SEU IMPÉRIO CAIU')}}
 function acaba(venceu,motivo){if(!fim)fim={venceu,motivo}}
 // ---- silo e bomba: bomba comum (não é magia). Todo mundo é avisado e vê a contagem. ----
 function constroiSilo(civ,id){const r=regs[id],c=civs[civ];if(!r||r.dono!==civ||r.silo||c.ouro<CFG.custoSilo)return false;c.ouro-=CFG.custoSilo;r.silo=true;return true}
@@ -488,5 +488,5 @@ function laco(agora){const dt=Math.min(.1,(agora-antes)/1000||0);antes=agora;
   // rolar a câmera encostando o mouse na borda não: só arrastar. Região sob o mouse:
   sobre=rato.arrastou?-1:regiaoEm(rato.x,rato.y);
   desenhaMundo();desenhaHUD();requestAnimationFrame(laco)}
-window.G={escolhe,ARMAS,compraArma,podeArma,get flechas(){return flechas},OBRAS,constroi,podeObra,acaoObra,set sel(v){selecionada=v},get escolha(){return escolha},abreEscolha:()=>novaPartida(),POVOS,get jogador(){return JOGADOR},get regs(){return regs},get civs(){return civs},get exercitos(){return exercitos},get lutas(){return lutas},get bombas(){return bombas},get navios(){return navios},compraNavio,moveNavio,caminho,tipoEm,get explosoes(){return explosoes},constroiSilo,lancaBomba,podeBomba,get tempo(){return tempo},get fim(){return fim},cam,CFG,passo,ataca,evoluiForte,compraTropa,novaPartida:()=>novaPartida(true),teto,renda,defesaDe,podeAtacar,set vel(v){vel=v},set pausa(v){pausa=v},set intro(v){intro=v},get guia(){return guia}};
+window.G={escolhe,set obs(v){obs=v},ARMAS,compraArma,podeArma,get flechas(){return flechas},OBRAS,constroi,podeObra,acaoObra,set sel(v){selecionada=v},get escolha(){return escolha},abreEscolha:()=>novaPartida(),POVOS,get jogador(){return JOGADOR},get regs(){return regs},get civs(){return civs},get exercitos(){return exercitos},get lutas(){return lutas},get bombas(){return bombas},get navios(){return navios},compraNavio,moveNavio,caminho,tipoEm,get explosoes(){return explosoes},constroiSilo,lancaBomba,podeBomba,get tempo(){return tempo},get fim(){return fim},cam,CFG,passo,ataca,evoluiForte,compraTropa,novaPartida:()=>novaPartida(true),teto,renda,defesaDe,podeAtacar,set vel(v){vel=v},set pausa(v){pausa=v},set intro(v){intro=v},get guia(){return guia}};
 inicia().catch(e=>{console.error('[jogo]',e);g.fillStyle='#fff';g.font='16px monospace';g.fillText('Erro ao carregar: '+e,20,40)});
