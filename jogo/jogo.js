@@ -24,14 +24,16 @@ const CFG={
   botBombaApos:900,       // bots só pensam em silo depois de tantos segundos
   velTerra:46, velMar:70, tempoLuta:4,
   fracoes:[.1,.25,.5,.75],
+  // equilíbrio: império grande rende menos tropa por terra, capital e quem está quase caindo defendem melhor
+  expTeto:.85, capitalDef:1.6, redutoAte:1, reduto:1.4, botCapital:0, botFraco:.2,
 };
 let JOGADOR=0;
 // ================= povos: cada um com sua vantagem, seus barcos e seu especial (todos equivalentes à bomba) =================
 const POVOS={
-  R:{nome:'CIDADE',lema:'FORTES',transp:['NAV',2],guerra:['NAV',2],predio:['OB',5],icone:['OB',4],esp:'bomba',nomeEsp:'BOMBA',forteDef:1.4,forteCusto:.7},
-  N:{nome:'NÓRDICOS',lema:'MAR',portoCusto:.5,transp:['NV',0],guerra:['NV',4],predio:['PV',0],icone:['PV',1],esp:'martelo',nomeEsp:'MARTELO DE THOR',velMar:1.45,danoNoMar:.5,saque:700,ataque:1.15,cresce:1.08},
-  D:{nome:'DESERTO',lema:'VELOZ',transp:['NV',1],guerra:['NV',5],predio:['PV',4],icone:['PV',5],esp:'tornado',nomeEsp:'TEMPESTADE DE AREIA',velTerra:1.35,cresce:1.12},
-  M:{nome:'MAGIA',lema:'OURO',transp:['NV',2],guerra:['NV',6],predio:['OB',7],icone:['OB',0],esp:'dragao',nomeEsp:'DRAGÃO',sobra:.95,ouro:1.15,ataque:1.1,longe:true}};
+  R:{nome:'CIDADE',lema:'FORTES',transp:['NAV',2],guerra:['NAV',2],predio:['OB',5],icone:['OB',4],esp:'bomba',nomeEsp:'BOMBA',forteDef:1.25,forteCusto:.7},
+  N:{nome:'NÓRDICOS',lema:'MAR',portoCusto:.5,transp:['NV',0],guerra:['NV',4],predio:['PV',0],icone:['PV',1],esp:'martelo',nomeEsp:'MARTELO DE THOR',velMar:1.45,danoNoMar:.5,saque:700,ataque:1.2,cresce:1.08},
+  D:{nome:'DESERTO',lema:'VELOZ',transp:['NV',1],guerra:['NV',5],predio:['PV',4],icone:['PV',5],esp:'tornado',nomeEsp:'TEMPESTADE DE AREIA',velTerra:1.35,cresce:1.15,ataque:1.15},
+  M:{nome:'MAGIA',lema:'OURO',transp:['NV',2],guerra:['NV',6],predio:['OB',7],icone:['OB',0],esp:'dragao',nomeEsp:'DRAGÃO',sobra:.95,ouro:1.15,ataque:1.05,longe:true}};
 const pv=civ=>POVOS[(civs[civ]||{}).tropa]||POVOS.R;
 const custoF=(civ,n)=>Math.round((CFG.custoForte[n]||0)*(pv(civ).forteCusto||1)/50)*50;
 // o povo vem do lugar onde a civilização nasce (floresta fica com os nórdicos até existir o povo da selva)
@@ -85,7 +87,7 @@ function novaPartida(direto){escolha=!direto;if(escolha&&M){cam.z=Math.max(cv.wi
   pintaTudo();const cap=regs.find(r=>r.dono===JOGADOR&&r.capital)||regs.find(r=>r.dono===JOGADOR);if(cap&&!escolha){cam.z=1;cam.x=cap.x-cv.width/2;cam.y=cap.y-cv.height/2;prende()}
 }
 function contaRegioes(){for(const c of civs)c.regioes=0;for(const r of regs)if(r.dono>=0)civs[r.dono].regioes++}
-const teto=c=>{let t=CFG.tropasBase;for(const r of regs)if(r.dono===c.i)t+=CFG.tropasPorRegiao+CFG.tropasPorNivel*r.nivel+(r.obras.quartel!=null?OBRAS.quartel.teto:0);return t*(pv(c.i).teto||1)};
+const teto=c=>{let t=0,n=0;for(const r of regs)if(r.dono===c.i){n++;t+=CFG.tropasPorRegiao+CFG.tropasPorNivel*r.nivel+(r.obras.quartel!=null?OBRAS.quartel.teto:0)}return(CFG.tropasBase+t*Math.pow(Math.max(1,n),CFG.expTeto-1))*(pv(c.i).teto||1)};
 const renda=c=>{let o=0;for(const r of regs)if(r.dono===c.i)o+=CFG.ouroPorRegiao+CFG.ouroPorNivel*r.nivel+(r.obras.fab!=null?OBRAS.fab.ouro:0);return o*(pv(c.i).ouro||1)};
 
 // ================= peças do atlas =================
@@ -198,7 +200,7 @@ function passoNavios(dt){const guerra=tempo>=CFG.protecao;
   navios=navios.filter(n=>n.vida>0&&civs[n.civ].vivo);for(const x of tiros)x.t+=dt*(x.pedra?.4:1);tiros=tiros.filter(x=>x.t<.4);for(const x of flechas)x.t+=dt;flechas=flechas.filter(x=>x.t<.9);for(const x of naufragios)x.t+=dt;naufragios=naufragios.filter(x=>x.t<2.5)}
 const defV=r=>defesaDe(r,r.dono!==JOGADOR&&civs[JOGADOR].cat>0);
 const cercada=r=>navios.some(n=>n.sitia===r.id&&n.civ!==r.dono);
-function defesaDe(r,cat){const k=(cat?.5:1)*(cercada(r)?.5:1);return r.dono<0?r.guarda*(k<1?.5+k/2:1):(CFG.bonusForte[r.nivel]+(r.obras.muralha!=null?OBRAS.muralha.defesa:0))*(pv(r.dono).forteDef||1)*k+civs[r.dono].tropas*CFG.parteDefesa}
+function defesaDe(r,cat){const k=(cat?.5:1)*(cercada(r)?.5:1);return r.dono<0?r.guarda*(k<1?.5+k/2:1):((CFG.bonusForte[r.nivel]+(r.obras.muralha!=null?OBRAS.muralha.defesa:0))*(pv(r.dono).forteDef||1)*k*(r.capital?CFG.capitalDef:1)+civs[r.dono].tropas*CFG.parteDefesa)*(civs[r.dono].regioes<=CFG.redutoAte?CFG.reduto:1)}
 function chega(e){const alvo=regs[e.para];
   if(alvo.dono===e.civ){civs[e.civ].tropas+=e.n;return}                 // já era nossa quando chegou: reforço volta pra reserva
   if(alvo.dono>=0&&alvo.obras.torre!=null){const m=Math.floor(e.n*.15);e.n-=m;flutua.push({x:alvo.x,y:alvo.y-58,s:'-'+fmt(m),cor:'#ff9a7a',t:0});flechas.push({x:alvo.x,y:alvo.y,t:0})}
@@ -252,7 +254,7 @@ function pensaBot(c){const meus=regs.filter(r=>r.dono===c.i),t=teto(c);
       if(rival){const alvo=regs.filter(r=>r.dono===rival.i&&!bombas.some(b=>b.para===r.id)).sort((a,b)=>b.nivel-a.nivel||Math.random()-.5)[0];if(alvo)lancaBomba(c.i,alvo.id)}}}
   if(c.tropas<t*CFG.botCheio||exercitos.some(e=>e.civ===c.i)||lutas.some(l=>l.civ===c.i))return;
   const alvos=new Map();for(const r of meus)for(const v of [...r.terra,...r.mar]){const a=regs[v];if(a.dono!==c.i&&!podeAtacar(c.i,a))alvos.set(v,a)}
-  let melhor=null;for(const a of alvos.values()){const d=defesaDe(a),folga=c.tropas*.6-d*CFG.botFolga;if(folga<=0||(a.dono>=0&&c.tropas<t*CFG.botCheioGuerra))continue;const nota=folga/(d+200)+(a.dono<0?.4:0)+(a.capital?.3:0)+Math.random()*.3;if(!melhor||nota>melhor.nota)melhor={a,nota,d}}
+  let melhor=null;for(const a of alvos.values()){const d=defesaDe(a),folga=c.tropas*.6-d*CFG.botFolga;if(folga<=0||(a.dono>=0&&c.tropas<t*CFG.botCheioGuerra))continue;const nota=folga/(d+200)+(a.dono<0?.4:0)+(a.capital?CFG.botCapital:0)+(a.dono>=0?CFG.botFraco*(civs[a.dono].regioes-c.regioes)/10:0)+Math.random()*.3;if(!melhor||nota>melhor.nota)melhor={a,nota,d}}
   if(melhor)ataca(c.i,melhor.a.id,Math.min(.75,Math.max(.25,melhor.d*CFG.botFolga*1.1/c.tropas)))}
 function passo(dt){
   if(fim||pausa||intro||escolha)return;tempo+=dt;for(const f of flutua)f.t+=dt;flutua=flutua.filter(f=>f.t<4);passoGuia(dt);

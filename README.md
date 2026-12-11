@@ -50,6 +50,7 @@ Você (Roma, vermelho) contra 17 civilizações bot num mundo de 72 regiões.
 - **Arsenal e torre:** arsenal (tecla A) libera o armamento; torre de arqueiros (W) mata 15% de quem ataca a terra.
 - **Armamento:** catapulta (K) corta pela metade o forte e a muralha do alvo; aríete (J) faz o forte tomado não perder nível. Guarda-se até 3 de cada, e o próximo ataque leva um de cada.
 - **Navio de cerco (V):** parado perto de uma costa inimiga, corta pela metade o forte dela. Não atira em transportes.
+- **Equilíbrio:** todos começam só com a capital. Império grande rende menos tropa por terra, a capital defende 60% melhor e quem ficou com uma terra só defende 40% melhor. Os valores ficam em `CFG` (`expTeto`, `capitalDef`, `reduto`) e foram calibrados com partidas só de bots (`G.obs=true`).
 - **Povos:** são Cidade (fortes mais baratos e resistentes; bomba), Nórdicos (barcos rápidos, saque ao conquistar; Martelo de Thor), Deserto (marcha rápida; tempestade de areia) e Magia (mais ouro, ataque à distância; dragão). Cada povo tem seu barco de transporte, seu navio de guerra, seu prédio e seu especial; os especiais têm o mesmo efeito da bomba. **P** volta à escolha.
 - **Espaço** pausa; **+** e **-** aceleram e desaceleram (para teste).
 - Nos primeiros 2 minutos e meio há **proteção**: só dá para tomar terra de tribo livre.
