@@ -29,14 +29,21 @@ let JOGADOR=0;
 // ================= povos: cada um com sua vantagem, seus barcos e seu especial (todos equivalentes à bomba) =================
 const POVOS={
   R:{nome:'CIDADE',lema:'FORTES',transp:['NAV',2],guerra:['NAV',2],predio:['OB',5],icone:['OB',4],esp:'bomba',nomeEsp:'BOMBA',forteDef:1.4,forteCusto:.7},
-  N:{nome:'NÓRDICOS',lema:'MAR',transp:['NV',0],guerra:['NV',4],predio:['PV',0],icone:['PV',1],esp:'martelo',nomeEsp:'MARTELO DE THOR',velMar:1.45,danoNoMar:.5,saque:700},
+  N:{nome:'NÓRDICOS',lema:'MAR',portoCusto:.5,transp:['NV',0],guerra:['NV',4],predio:['PV',0],icone:['PV',1],esp:'martelo',nomeEsp:'MARTELO DE THOR',velMar:1.45,danoNoMar:.5,saque:700},
   D:{nome:'DESERTO',lema:'VELOZ',transp:['NV',1],guerra:['NV',5],predio:['PV',4],icone:['PV',5],esp:'tornado',nomeEsp:'TEMPESTADE DE AREIA',velTerra:1.35,cresce:1.08},
-  M:{nome:'MAGIA',lema:'OURO',transp:['NV',2],guerra:['NV',6],predio:['OB',7],icone:['OB',0],esp:'dragao',nomeEsp:'DRAGÃO',sobra:.95,ouro:1.2,ataque:1.1,longe:true}};
+  M:{nome:'MAGIA',lema:'OURO',transp:['NV',2],guerra:['NV',6],predio:['OB',7],icone:['OB',0],esp:'dragao',nomeEsp:'DRAGÃO',sobra:.95,ouro:1.2,ataque:1.2,longe:true}};
 const pv=civ=>POVOS[(civs[civ]||{}).tropa]||POVOS.R;
 const custoF=(civ,n)=>Math.round((CFG.custoForte[n]||0)*(pv(civ).forteCusto||1)/50)*50;
 // o povo vem do lugar onde a civilização nasce (floresta fica com os nórdicos até existir o povo da selva)
 const POVO_DO_BIOMA={neve:'N',tundra:'N',floresta:'N',deserto:'D',estepe:'D',roxo:'M',grama:'R',selva:'R',rocha:'R'};
 let escolha=true,escSob=-1;
+// construções: cada terra tem poucas vagas (2, capital 3); tudo se compra só com ouro e cada uma faz uma coisa
+const OBRAS={fab:{custo:2500,ouro:6,peca:0,tecla:'G',dica:'+6 OURO/S'},quartel:{custo:2000,teto:1500,peca:1,tecla:'Q',dica:'+1500 TROPAS'},porto:{custo:1500,peca:2,tecla:'O',dica:'ATAQUE POR MAR E NAVIOS'},muralha:{custo:1500,defesa:900,peca:3,tecla:'M',dica:'+900 DEFESA'}};
+const vagas=r=>r.capital?3:2,usadas=r=>Object.keys(r.obras).length;
+const custoO=(civ,k)=>Math.round(OBRAS[k].custo*(k==='porto'?(pv(civ).portoCusto||1):1)/50)*50;
+function podeObra(civ,r,k){if(!r||r.dono!==civ)return'ESCOLHA UMA TERRA SUA';if(r.obras[k]!=null)return'JÁ TEM';if(usadas(r)>=vagas(r))return'SEM VAGA';if(k==='porto'&&!r.mar.length)return'SEM MAR';if(civs[civ].ouro<custoO(civ,k))return'FALTA OURO: '+fmt(custoO(civ,k));return null}
+function constroi(civ,id,k){const r=regs[id];if(podeObra(civ,r,k))return false;civs[civ].ouro-=custoO(civ,k);r.obras[k]=0;return true}
+const conta=(c,k)=>{let n=0;for(const r of regs)if(r.dono===c.i&&r.obras[k]!=null)n++;return n};
 // ================= estado =================
 const cv=document.getElementById('tela'),g=cv.getContext('2d');
 let M=null,atlas=null,terreno=null,regId=null,faixa=null,camadaDono=null,gDono=null,mini=null,gMini=null;
@@ -53,7 +60,7 @@ const nomeRegiao=i=>SILABAS[(i*7+3)%SILABAS.length]+SILABAS[(i*13+5)%SILABAS.len
 // ================= carga =================
 const carregaImg=u=>new Promise((ok,er)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=er;i.src=u});
 async function inicia(){
-  const [j,im1,im2,im3]=await Promise.all([fetch('dados/mundo.json?v=2').then(r=>r.json()),carregaImg('dados/mundo.png?v=2'),carregaImg('dados/regioes.png?v=2'),carregaImg('dados/atlas.png?v=2')]);
+  const [j,im1,im2,im3]=await Promise.all([fetch('dados/mundo.json?v=3').then(r=>r.json()),carregaImg('dados/mundo.png?v=3'),carregaImg('dados/regioes.png?v=3'),carregaImg('dados/atlas.png?v=3')]);
   M=j;terreno=im1;atlas=im3;
   // mapa de regiões -> vetores (id por ponto e distância à borda)
   const c=document.createElement('canvas');c.width=M.w;c.height=M.h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im2,0,0);
@@ -66,24 +73,25 @@ async function inicia(){
   addEventListener('resize',ajusta);ligaControles();requestAnimationFrame(laco)}
 function novaPartida(direto){escolha=!direto;if(escolha&&M){cam.z=Math.max(cv.width/M.w,cv.height/M.h);cam.x=M.w/2-cv.width/cam.z/2;cam.y=M.h/2-cv.height/cam.z/2;prende()}
   civs=M.civs.map((c,i)=>({i,nome:c.nome,cor:c.cor,tropa:c.tropa,tropas:1200,ouro:300,vivo:true,recarga:0,bot:i!==JOGADOR,pensa:2+Math.random()*3,regioes:0}));
-  regs=M.regioes.map(r=>({...r,nivel:r.capital?3:(r.dono>=0?1:(r.area>90000?2:1)),guarda:0,silo:false,nome:nomeRegiao(r.id),luta:false}));
+  regs=M.regioes.map(r=>({...r,nivel:r.capital?3:(r.dono>=0?1:(r.area>90000?2:1)),guarda:0,silo:false,nome:nomeRegiao(r.id),luta:false,obras:r.capital&&r.dono>=0&&r.mar.length?{porto:9}:{}}));
   for(const r of regs){if(r.dono<0)r.guarda=CFG.guardaNeutra[r.nivel]}
   exercitos=[];lutas=[];avisos=[];bombas=[];explosoes=[];mirando=false;navios=[];tiros=[];naufragios=[];selNavio=null;tempo=0;fim=null;selecionada=-1;intro=false;flutua=[];contaRegioes();guia={p:0,ini:civs[JOGADOR].regioes,forte:false,t:0};
   for(const c of civs){c.vivo=c.regioes>0;c.tropas=teto(c)*.5}
   pintaTudo();const cap=regs.find(r=>r.dono===JOGADOR&&r.capital)||regs.find(r=>r.dono===JOGADOR);if(cap&&!escolha){cam.z=1;cam.x=cap.x-cv.width/2;cam.y=cap.y-cv.height/2;prende()}
 }
 function contaRegioes(){for(const c of civs)c.regioes=0;for(const r of regs)if(r.dono>=0)civs[r.dono].regioes++}
-const teto=c=>{let t=CFG.tropasBase;for(const r of regs)if(r.dono===c.i)t+=CFG.tropasPorRegiao+CFG.tropasPorNivel*r.nivel;return t*(pv(c.i).teto||1)};
-const renda=c=>{let o=0;for(const r of regs)if(r.dono===c.i)o+=CFG.ouroPorRegiao+CFG.ouroPorNivel*r.nivel;return o*(pv(c.i).ouro||1)};
+const teto=c=>{let t=CFG.tropasBase;for(const r of regs)if(r.dono===c.i)t+=CFG.tropasPorRegiao+CFG.tropasPorNivel*r.nivel+(r.obras.quartel!=null?OBRAS.quartel.teto:0);return t*(pv(c.i).teto||1)};
+const renda=c=>{let o=0;for(const r of regs)if(r.dono===c.i)o+=CFG.ouroPorRegiao+CFG.ouroPorNivel*r.nivel+(r.obras.fab!=null?OBRAS.fab.ouro:0);return o*(pv(c.i).ouro||1)};
 
 // ================= peças do atlas =================
-const P={};let fortes={},galeras={},barraMiolo=null;
+const P={};let fortes={},casas={},galeras={},barraMiolo=null;
 function preparaPecas(){
   for(const k in M.atlas)P[k]=M.atlas[k].map(r=>({x:r[0],y:r[1],w:r[2],h:r[3]}));
   // fortes tingidos com a cor de cada dono (as bandeiras vermelhas viram a cor da civilização)
   const tinge=(cor,grupo)=>P[grupo||'FT'].map(f=>{const c=document.createElement('canvas');c.width=f.w;c.height=f.h;const x=c.getContext('2d');x.drawImage(atlas,f.x,f.y,f.w,f.h,0,0,f.w,f.h);
     const im=x.getImageData(0,0,f.w,f.h),d=im.data;for(let p=0;p<d.length;p+=4)if(d[p+3]&&d[p]>150&&d[p+1]<95&&d[p+2]<95){const k=d[p]/210;d[p]=Math.min(255,cor[0]*k);d[p+1]=Math.min(255,cor[1]*k);d[p+2]=Math.min(255,cor[2]*k)}
     x.putImageData(im,0,0);return c});
+  casas[-1]=tinge(NEUTRO,'OC');M.civs.forEach((c,i)=>{casas[i]=tinge(c.cor,'OC')});
   fortes[-1]=tinge(NEUTRO);M.civs.forEach((c,i)=>{fortes[i]=tinge(c.cor);const q=(POVOS[c.tropa]||POVOS.R).guerra;galeras[i]=tinge(c.cor,q[0])[q[1]]});
   // miolo da barra de recurso (onde o preenchimento entra)
   const b=P.UI[0],c=document.createElement('canvas');c.width=b.w;c.height=b.h;const x=c.getContext('2d');x.drawImage(atlas,b.x,b.y,b.w,b.h,0,0,b.w,b.h);const d=x.getImageData(0,0,b.w,b.h).data;
@@ -155,9 +163,9 @@ function posEm(o,d){const a=o.acc,p=o.cam;if(d<=0)return p[0];if(d>=o.tot)return
 
 // ================= regras =================
 function aviso(s,cor){avisos.push({s,cor:cor||'#f5eedc',t:5})}
-const alcanca=(civ,alvo)=>{let melhor=null;for(const v of [...alvo.terra,...alvo.mar]){const r=regs[v];if(r.dono!==civ)continue;const d=Math.hypot(r.x-alvo.x,r.y-alvo.y);if(!melhor||d<melhor.d)melhor={r,d,mar:!alvo.terra.includes(v)}}return melhor};
+const alcanca=(civ,alvo,semPorto)=>{let melhor=null;for(const v of [...alvo.terra,...alvo.mar]){const r=regs[v];if(r.dono!==civ)continue;if(!semPorto&&r.obras.porto==null&&!alvo.terra.includes(v))continue;const d=Math.hypot(r.x-alvo.x,r.y-alvo.y);if(!melhor||d<melhor.d)melhor={r,d,mar:!alvo.terra.includes(v)}}return melhor};
 function podeAtacar(civ,alvo){
-  if(alvo.dono===civ)return'É SUA';if(!alcanca(civ,alvo))return'LONGE DEMAIS';
+  if(alvo.dono===civ)return'É SUA';if(!alcanca(civ,alvo))return alcanca(civ,alvo,true)?'FALTA PORTO':'LONGE DEMAIS';
   if(alvo.dono>=0&&tempo<CFG.protecao)return'PROTEGIDA';return null}
 function ataca(civ,alvoId,frac){const c=civs[civ],alvo=regs[alvoId];if(!c.vivo||fim||podeAtacar(civ,alvo))return false;
   const n=Math.floor(c.tropas*frac);if(n<50)return false;const de=alcanca(civ,alvo);c.tropas-=n;
@@ -166,8 +174,9 @@ function ataca(civ,alvoId,frac){const c=civs[civ],alvo=regs[alvoId];if(!c.vivo||
 // ---- navios de guerra: ficam no mar, atiram em transportes e navios inimigos no alcance; o dono manda mover ----
 function ancoradouro(r){const cx=Math.floor(r.x/CEL),cy=Math.floor(r.y/CEL);for(let rr=1;rr<34;rr++)for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==rr)continue;const nx=cx+dx,ny=cy+dy;if(nx<4||ny<4||nx>=GW-4||ny>=GH-4||gTipo[ny*GW+nx]!==0||gTipo[ny*GW+nx-3]>1||gTipo[ny*GW+nx+3]>1||gTipo[(ny-3)*GW+nx]>1||gTipo[(ny+2)*GW+nx]>1)continue;
     const x=nx*CEL+4,y=ny*CEL+4;if(!navios.some(n=>Math.hypot(n.x-x,n.y-y)<44))return[x,y]}return null}
-function podeNavio(civ,r){const c=civs[civ];if(!r||r.dono!==civ)return'ESCOLHA UMA REGIÃO SUA';if(navios.filter(n=>n.civ===civ).length>=CFG.maxNavios)return'LIMITE DE '+CFG.maxNavios+' NAVIOS';if(c.ouro<CFG.custoNavio)return'FALTA OURO: '+fmt(CFG.custoNavio);if(!ancoradouro(r))return'SEM SAÍDA PARA O MAR';return null}
-function compraNavio(civ,id){const r=regs[id];if(podeNavio(civ,r))return null;const p=ancoradouro(r);civs[civ].ouro-=CFG.custoNavio;const n={civ,x:p[0],y:p[1],vida:CFG.navioVida,vx:1,tiro:0,cam:null};navios.push(n);return n}
+const portoDe=(civ,r)=>r&&r.dono===civ&&r.obras.porto!=null&&ancoradouro(r)?r:regs.find(q=>q.dono===civ&&q.obras.porto!=null&&ancoradouro(q));
+function podeNavio(civ,r){const c=civs[civ];r=portoDe(civ,r);if(!r)return'FALTA PORTO';if(navios.filter(n=>n.civ===civ).length>=CFG.maxNavios)return'LIMITE DE '+CFG.maxNavios+' NAVIOS';if(c.ouro<CFG.custoNavio)return'FALTA OURO: '+fmt(CFG.custoNavio);return null}
+function compraNavio(civ,id){let r=regs[id];if(podeNavio(civ,r))return null;r=portoDe(civ,r);const p=ancoradouro(r);civs[civ].ouro-=CFG.custoNavio;const n={civ,x:p[0],y:p[1],vida:CFG.navioVida,vx:1,tiro:0,cam:null};navios.push(n);return n}
 function moveNavio(n,x,y){const pts=caminho(n.x,n.y,x,y,'navio');if(!pts)return false;poeRota(n,pts);return true}
 function afunda(x,y){naufragios.push({x,y,t:0})}
 function passoNavios(dt){const guerra=tempo>=CFG.protecao;
@@ -180,7 +189,7 @@ function passoNavios(dt){const guerra=tempo>=CFG.protecao;
       if(alvo.n<60){alvo.fim=true;afunda(alvo.x,alvo.y+12);if(alvo.civ===JOGADOR)aviso('SEU TRANSPORTE FOI AFUNDADO!','#ff9a7a');else if(n.civ===JOGADOR)aviso('TRANSPORTE DE '+civs[alvo.civ].nome+' AFUNDADO','#b4f09a')}}}
   for(const n of navios)if(n.vida<=0){afunda(n.x,n.y);if(n.civ===JOGADOR)aviso('PERDEMOS UM NAVIO DE GUERRA','#ff9a7a');if(selNavio===n)selNavio=null}
   navios=navios.filter(n=>n.vida>0&&civs[n.civ].vivo);for(const x of tiros)x.t+=dt;tiros=tiros.filter(x=>x.t<.4);for(const x of naufragios)x.t+=dt;naufragios=naufragios.filter(x=>x.t<2.5)}
-function defesaDe(r){return r.dono<0?r.guarda:CFG.bonusForte[r.nivel]*(pv(r.dono).forteDef||1)+civs[r.dono].tropas*CFG.parteDefesa}
+function defesaDe(r){return r.dono<0?r.guarda:(CFG.bonusForte[r.nivel]+(r.obras.muralha!=null?OBRAS.muralha.defesa:0))*(pv(r.dono).forteDef||1)+civs[r.dono].tropas*CFG.parteDefesa}
 function chega(e){const alvo=regs[e.para];
   if(alvo.dono===e.civ){civs[e.civ].tropas+=e.n;return}                 // já era nossa quando chegou: reforço volta pra reserva
   lutas.push({civ:e.civ,para:e.para,n:e.n,def:defesaDe(alvo),dono:alvo.dono,t:0});alvo.luta=true}
@@ -189,13 +198,13 @@ function resolve(l){const alvo=regs[l.para],at=civs[l.civ];alvo.luta=lutas.some(
   const def=alvo.dono===l.dono?l.def:defesaDe(alvo),venceu=l.n>def,placar=fmt(l.n)+' CONTRA '+fmt(def),diz=(s,cor)=>flutua.push({x:alvo.x,y:alvo.y-40,s,cor,t:0});
   if(alvo.dono>=0){const d=civs[alvo.dono],parte=d.tropas*CFG.parteDefesa;d.tropas=Math.max(0,d.tropas-parte*Math.min(1,l.n/Math.max(1,def)))}
   if(!venceu){if(alvo.dono<0)alvo.guarda=Math.max(60,alvo.guarda-l.n*.6);if(l.civ===JOGADOR){aviso('PERDEU: '+fmt(l.n)+' X '+fmt(def),'#ff9a7a');diz('PERDEU','#ff9a7a')}else if(alvo.dono===JOGADOR){aviso('DEFENDEU!','#b4f09a');diz('DEFENDEU!','#b4f09a')}return}
-  const antigo=alvo.dono;alvo.dono=l.civ;alvo.nivel=Math.max(1,alvo.nivel-(antigo>=0?1:0));alvo.guarda=0;at.tropas+=Math.max(0,l.n-def)*(pv(l.civ).sobra||.85);at.ouro+=pv(l.civ).saque||0;
+  const antigo=alvo.dono;alvo.dono=l.civ;delete alvo.obras.muralha;alvo.nivel=Math.max(1,alvo.nivel-(antigo>=0?1:0));alvo.guarda=0;at.tropas+=Math.max(0,l.n-def)*(pv(l.civ).sobra||.85);at.ouro+=pv(l.civ).saque||0;
   contaRegioes();pintaRegiao(alvo);pintaMini();
   if(l.civ===JOGADOR){diz('VENCEU!','#b4f09a')}else if(antigo===JOGADOR){aviso(at.nome+' TOMOU '+alvo.nome,'#ff9a7a');diz('PERDEU A TERRA','#ff6a5a')}
   caiu(antigo);
   if(civs[l.civ].regioes/regs.length>=CFG.metaMundo)acaba(l.civ===JOGADOR,civs[l.civ].nome+' DOMINOU O MUNDO')}
 // ---- guia: um objetivo de cada vez, até o jogador pegar o jeito ----
-const GUIA=['CLIQUE NUMA PLACA VERDE','CONQUISTE MAIS TERRAS','CLIQUE NUMA TERRA SUA E APERTE F'];
+const GUIA=['CLIQUE NUMA PLACA VERDE','CONQUISTE MAIS TERRAS','CLIQUE NUMA TERRA SUA E CONSTRUA'];
 function passoGuia(dt){const eu=civs[JOGADOR],q=guia;if(q.p===0&&(eu.regioes>q.ini||exercitos.some(e=>e.civ===JOGADOR)))q.p=1;else if(q.p===1&&eu.regioes>=q.ini+2)q.p=2;else if(q.p===2&&q.forte)q.p=3}
 function caiu(i){if(i>=0&&civs[i].vivo&&civs[i].regioes===0){civs[i].vivo=false;aviso(civs[i].nome+' FOI ELIMINADA',i===JOGADOR?'#ff6a5a':'#f5eedc');if(i===JOGADOR)acaba(false,'SEU IMPÉRIO CAIU')}}
 function acaba(venceu,motivo){if(!fim)fim={venceu,motivo}}
@@ -210,7 +219,7 @@ function lancaBomba(civ,alvoId){const c=civs[civ],alvo=regs[alvoId];if(!c.vivo||
 function explode(b){const alvo=regs[b.para],antigo=alvo.dono;explosoes.push({x:alvo.x,y:alvo.y+20,t:0,tipo:b.tipo});
   for(const e of exercitos)if(Math.hypot(e.x-alvo.x,e.y-alvo.y)<70)e.n=Math.floor(e.n*.3);
   for(const l of lutas)if(l.para===b.para)l.n=Math.floor(l.n*.3);
-  alvo.nivel=Math.max(1,alvo.nivel-1);alvo.silo=false;alvo.guarda=0;if(antigo<0||antigo===b.civ)return;
+  alvo.nivel=Math.max(1,alvo.nivel-1);alvo.silo=false;alvo.obras={};alvo.guarda=0;if(antigo<0||antigo===b.civ)return;
   civs[antigo].tropas*=1-CFG.danoBomba;alvo.dono=-1;contaRegioes();pintaRegiao(alvo);pintaMini();
   if(antigo===JOGADOR)aviso(alvo.nome+' FOI ARRASADA!','#ff6a5a');caiu(antigo)}
 function evoluiForte(civ,id){const r=regs[id],c=civs[civ];if(!r||r.dono!==civ||r.nivel>=4)return false;const custo=custoF(civ,r.nivel);if(c.ouro<custo)return false;c.ouro-=custo;r.nivel++;r.obra=0;return true}
@@ -219,6 +228,12 @@ function compraTropa(civ){const c=civs[civ];if(c.ouro<CFG.custoTropa)return fals
 function pensaBot(c){const meus=regs.filter(r=>r.dono===c.i),t=teto(c);
   if(c.ouro>CFG.custoTropa*3&&c.tropas<t*.5)compraTropa(c.i);
   const forte=meus.filter(r=>r.nivel<4&&c.ouro>=custoF(c.i,r.nivel)*1.2).sort((a,b)=>(b.capital-a.capital)||a.nivel-b.nivel)[0];if(forte&&Math.random()<.5)evoluiForte(c.i,forte.id);
+  {const livre=meus.filter(r=>usadas(r)<vagas(r));
+    const cais=livre.filter(r=>r.obras.porto==null&&r.mar.some(v=>regs[v].dono!==c.i&&!alcanca(c.i,regs[v]))).sort((a,b)=>b.mar.length-a.mar.length)[0];
+    const semTerra=!meus.some(r=>r.terra.some(v=>regs[v].dono!==c.i));
+    if(cais&&c.ouro>=custoO(c.i,'porto')&&(semTerra||Math.random()<.3))constroi(c.i,cais.id,'porto');
+    else if(livre.length&&c.ouro>=3200&&Math.random()<.5){const r=livre[Math.floor(Math.random()*livre.length)],front=[...r.terra,...r.mar].some(v=>regs[v].dono>=0&&regs[v].dono!==c.i);
+      constroi(c.i,r.id,front&&r.obras.muralha==null&&tempo>CFG.protecao&&Math.random()<.4?'muralha':r.obras.fab==null?'fab':r.obras.quartel==null?'quartel':'muralha')}}
   if(tempo>240&&c.ouro>=CFG.custoNavio*2.2&&Math.random()<.25&&navios.filter(n=>n.civ===c.i).length<2){const r=meus[Math.floor(Math.random()*meus.length)];if(r)compraNavio(c.i,r.id)}
   if(tempo>CFG.botBombaApos){const silo=meus.some(r=>r.silo);
     if(!silo&&c.ouro>=CFG.custoSilo*1.3){const r=meus.find(r=>r.capital)||meus[0];if(r)constroiSilo(c.i,r.id)}
@@ -232,7 +247,7 @@ function passo(dt){
   if(fim||pausa||intro||escolha)return;tempo+=dt;for(const f of flutua)f.t+=dt;flutua=flutua.filter(f=>f.t<4);passoGuia(dt);
   for(const c of civs){if(!c.vivo)continue;const t=teto(c);if(c.tropas<t)c.tropas=Math.min(t,c.tropas+((t-c.tropas)*CFG.cresce+t*.0025)*dt*(pv(c.i).cresce||1));c.ouro+=renda(c)*dt;if(c.recarga>0)c.recarga-=dt;
     if(c.bot&&(c.pensa-=dt)<=0){c.pensa=CFG.botPensa[0]+Math.random()*(CFG.botPensa[1]-CFG.botPensa[0]);pensaBot(c)}}
-  for(const r of regs)if(r.obra!=null&&(r.obra+=dt)>1.5)r.obra=null;
+  for(const r of regs){if(r.obra!=null&&(r.obra+=dt)>1.5)r.obra=null;for(const k in r.obras)r.obras[k]+=dt}
   for(const r of regs)if(r.dono<0){const m=CFG.guardaNeutra[r.nivel];if(r.guarda<m)r.guarda=Math.min(m,r.guarda+m*.01*dt)}
   passoNavios(dt);
   for(const e of exercitos){if(e.fim)continue;e.t+=dt;e.d+=(e.mar?CFG.velMar*(pv(e.civ).velMar||1):CFG.velTerra*(pv(e.civ).velTerra||1))*dt;const p=posEm(e,e.d);if(Math.abs(p[0]-e.x)>.01)e.vx=p[0]-e.x;e.x=p[0];e.y=p[1];e.mar=tipoEm(e.x,e.y)<2;
@@ -259,7 +274,7 @@ function ligaControles(){
   addEventListener('mouseup',e=>{if(!rato.baixo)return;rato.baixo=false;if(rato.arrastou)return;clique(rato.x,rato.y)});
   cv.addEventListener('wheel',e=>{e.preventDefault();const [mx,my]=mundoDe(rato.x,rato.y),min=Math.max(.25,Math.min(cv.width/M.w,cv.height/M.h)),niv=[min,.5,.75,1,2,3].filter(v=>v>=min).sort((a,b)=>a-b);let i=niv.findIndex(v=>Math.abs(v-cam.z)<.01);if(i<0)i=niv.indexOf(1);const z=niv[Math.max(0,Math.min(niv.length-1,i+(e.deltaY<0?1:-1)))];if(z===cam.z)return;cam.z=z;cam.x=mx-rato.x/z;cam.y=my-rato.y/z;prende()},{passive:false});
   cv.addEventListener('contextmenu',e=>{e.preventDefault();mirando=false;selNavio=null});
-  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k>='1'&&k<='4')fracI=+k-1;else if(k==='f')acaoForte();else if(k==='t')acaoTropa();else if(k==='s')acaoSilo();else if(k==='b')acaoBomba();else if(k==='n')acaoNavio();else if(k==='h')intro=!intro;else if(k==='c')vaiCapital();else if(k==='escape'){mirando=false;selNavio=null}else if(k===' '){pausa=!pausa;e.preventDefault()}
+  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k>='1'&&k<='4')fracI=+k-1;else if(k==='f')acaoForte();else if(k==='t')acaoTropa();else if(k==='s')acaoSilo();else if(k==='b')acaoBomba();else if(k==='n')acaoNavio();else if(k==='g')acaoObra('fab');else if(k==='q')acaoObra('quartel');else if(k==='o')acaoObra('porto');else if(k==='m')acaoObra('muralha');else if(k==='h')intro=!intro;else if(k==='c')vaiCapital();else if(k==='escape'){mirando=false;selNavio=null}else if(k===' '){pausa=!pausa;e.preventDefault()}
     else if(k==='+'||k==='=')vel=Math.min(8,vel*2);else if(k==='-')vel=Math.max(1,vel/2);else if(k==='r'&&fim)novaPartida();else if(k==='p')novaPartida()})}
 const capital=()=>regs.find(r=>r.dono===JOGADOR&&r.capital)||regs.find(r=>r.dono===JOGADOR);
 function vaiCapital(){const c=capital();if(c){cam.x=c.x-cv.width/cam.z/2;cam.y=c.y-cv.height/cam.z/2;prende()}}
@@ -269,7 +284,8 @@ function acaoForte(){const r=regs[selecionada];if(!r||r.dono!==JOGADOR){aviso('E
 function acaoSilo(){const r=regs[selecionada];if(!r||r.dono!==JOGADOR){aviso('ESCOLHA UMA REGIÃO SUA','#ffd25a');return}if(r.silo){aviso('ESSA REGIÃO JÁ TEM SILO');return}
   if(!constroiSilo(JOGADOR,r.id))aviso('FALTA OURO: '+fmt(CFG.custoSilo),'#ff9a7a');else aviso('SILO CONSTRUÍDO EM '+r.nome,'#b4f09a')}
 function acaoBomba(){if(mirando){mirando=false;return}const m=podeBomba(JOGADOR,null);if(m){aviso(m,'#ff9a7a');return}mirando=true;aviso('ESCOLHA O ALVO DA BOMBA (ESC CANCELA)','#ffb030')}
-function acaoNavio(){const r=regs[selecionada],m=podeNavio(JOGADOR,r);if(m){aviso(m,m[0]==='E'?'#ffd25a':'#ff9a7a');return}selNavio=compraNavio(JOGADOR,r.id);aviso('NAVIO PRONTO: CLIQUE NO MAR PARA MOVER','#b4f09a')}
+function acaoNavio(){const r=regs[selecionada],m=podeNavio(JOGADOR,r);if(m){aviso(m,'#ff9a7a');return}selNavio=compraNavio(JOGADOR,r?r.id:-1);if(selNavio&&(selNavio.x<cam.x||selNavio.x>cam.x+cv.width/cam.z||selNavio.y<cam.y||selNavio.y>cam.y+cv.height/cam.z)){cam.x=selNavio.x-cv.width/cam.z/2;cam.y=selNavio.y-cv.height/cam.z/2;prende()}}
+function acaoObra(k){const m=podeObra(JOGADOR,regs[selecionada],k);if(m)aviso(m,m[0]==='E'?'#ffd25a':'#ff9a7a');else{constroi(JOGADOR,selecionada,k);guia.forte=true}}
 function acaoTropa(){if(!compraTropa(JOGADOR))aviso('FALTA OURO: '+fmt(CFG.custoTropa),'#ff9a7a')}
 function clique(x,y){
   if(escolha){for(const b of botoes)if(x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h){b.f();return}const id=regiaoEm(x,y);if(id>=0&&regs[id].dono>=0)escolhe(regs[id].dono);return}
@@ -304,8 +320,10 @@ function desenhaMundo(){
   for(const e of exercitos){const cor=hex(civs[e.civ].cor);for(let d=e.d+14;d<e.tot;d+=13){const [px,py]=posEm(e,d);if(px<x0||px>x1||py<y0||py>y1)continue;g.fillStyle='#1e1814';g.fillRect(px-3,py-3,6,6);g.fillStyle=cor;g.fillRect(px-2,py-2,4,4)}}
   if(selNavio){const n=selNavio;g.strokeStyle='rgba(255,220,90,.95)';g.lineWidth=2;g.beginPath();g.ellipse(n.x,n.y,34,11,0,0,7);g.stroke();g.strokeStyle='rgba(255,255,255,.35)';g.setLineDash([6,8]);g.beginPath();g.arc(n.x,n.y,CFG.navioAlcance,0,7);g.stroke();g.setLineDash([]);
     if(n.cam)for(let d=n.d+14;d<n.tot;d+=13){const [px,py]=posEm(n,d);g.fillStyle='#1e1814';g.fillRect(px-3,py-3,6,6);g.fillStyle='#ffe064';g.fillRect(px-2,py-2,4,4)}}
-  for(const n of M.natureza)if(n[0]>x0&&n[0]<x1&&n[1]>y0&&n[1]<y1)lista.push([n[1],()=>peca(g,'NAT',n[2],n[0],n[1],1,!!n[3])]);
+  const obrasV=[];for(const r of regs){if(r.x<x0-90||r.x>x1+90||r.y<y0-90||r.y>y1+90)continue;for(const k in r.obras)obrasV.push(lugarObra(r,k));if(r.silo)obrasV.push([r.x+fortes[r.dono][r.nivel-1].width/2+26,r.y+20])}
+  for(const n of M.natureza)if(n[0]>x0&&n[0]<x1&&n[1]>y0&&n[1]<y1&&!obrasV.some(o=>Math.abs(o[0]-n[0])<44&&n[1]>o[1]-50&&n[1]<o[1]+26))lista.push([n[1],()=>peca(g,'NAT',n[2],n[0],n[1],1,!!n[3])]);
   for(const r of regs)if(r.x>x0&&r.x<x1&&r.y>y0&&r.y<y1)lista.push([r.y+20,()=>desenhaForte(r)]);
+  for(const r of regs)for(const k in r.obras){const [ox,oy]=lugarObra(r,k);if(ox<x0||ox>x1||oy<y0||oy>y1)continue;lista.push([oy,()=>desenhaObra(r,k,ox,oy,t)])}
   for(const e of exercitos){if(e.x<x0||e.x>x1||e.y<y0||e.y>y1)continue;const q=QUADROS[civs[e.civ].tropa],esp=e.vx>0;
     const qtd=e.n>4000?5:e.n>1200?3:2;let barco=e.mar?[e.x,e.y]:null;   /* fila indiana pelo caminho: quem ainda está na água fica no barco */
     for(let i=0;i<qtd;i++){const [fx,fy0]=i?posEm(e,e.d-i*17):[e.x,e.y];if(tipoEm(fx,fy0)<2){if(!barco)barco=[fx,fy0];continue}const fy=fy0+(i%2?3:0),fr=q.anda[Math.floor(t*6+i)%q.anda.length];lista.push([fy,()=>{sombra(fx,fy,12);peca(g,civs[e.civ].tropa,fr,fx,fy,1,esp)}])}
@@ -353,8 +371,17 @@ function desenhaMundo(){
   for(const x of explosoes)if(x.t<.3&&x.x>x0&&x.x<x1&&x.y>y0&&x.y<y1){g.fillStyle='rgba(255,250,225,'+(.8*(1-x.t/.3))+')';g.fillRect(0,0,cv.width,cv.height)}}
 // forte; ao subir de nível: o antigo treme com poeira de obra, o novo cai no lugar, quica, pisca branco e solta faíscas
 let rascForte=null;
+// onde cada construção fica: em volta do forte; o porto vai para a beira do mar mais próxima
+const LUGAR={fab:[-1,36,14],quartel:[-1,22,66],muralha:[1,24,70]};
+function lugarObra(r,k){if(k!=='porto'){const L=LUGAR[k],m=fortes[r.dono][r.nivel-1].width/2;return[r.x+L[0]*(m+L[1]),r.y+L[2]]}if(r.cais)return r.cais;let m=null,dm=1e9;
+  for(let y=1;y<GH-1;y++)for(let x=1;x<GW-1;x++){const i=y*GW+x;if(gReg[i]!==r.id||gTipo[i]!==2)continue;if(gTipo[i+GW]>1&&gTipo[i-1]>1&&gTipo[i+1]>1&&gTipo[i-GW]>1)continue;const d=Math.hypot(x*CEL-r.x,y*CEL-r.y);if(d<dm){dm=d;m=[x*CEL+4,y*CEL+10]}}
+  return r.cais=m||[r.x+58,r.y+50]}
+function desenhaObra(r,k,x,y,t){const o=OBRAS[k],id=r.obras[k],cs=casas[r.dono]||casas[-1];
+  if(id<1.2){const c=cs[4],tr=Math.round(Math.sin(t*40)*1.2);g.drawImage(c,Math.round(x-c.width/2)+tr,Math.round(y-c.height));for(let i=0;i<4;i++){const q=(id*1.6+i/4)%1;g.fillStyle='rgba(214,196,160,'+(.8*(1-q))+')';g.fillRect(x-26+i*16,y-6-q*22,5,5)}return}
+  const c=cs[o.peca],cai=id<1.5?Math.round((1.5-id)/.3*-10*Math.abs(Math.cos((id-1.2)*10))):0;if(k!=='porto')sombra(x,y,c.width*.4);g.drawImage(c,Math.round(x-c.width/2),Math.round(y-c.height)+cai);
+  if(k==='fab')for(let i=0;i<2;i++){const q=(t*.35+i/2)%1;peca(g,'OC',7,x+10+q*10,y-c.height+2-q*26,1,false,.75*(1-q))}}
 function desenhaForte(r){const base=r.y+20,o=r.obra,novo=fortes[r.dono][r.nivel-1];
-  if(r.silo){const q=pv(r.dono).predio;sombra(r.x+40,r.y+26,20);peca(g,q[0],q[1],r.x+40,r.y+28)}
+  if(r.silo){const q=pv(r.dono).predio,sx=r.x+novo.width/2+26;sombra(sx,r.y+18,20);peca(g,q[0],q[1],sx,r.y+20)}
   if(o==null){sombra(r.x,base,novo.width*.42);g.drawImage(novo,Math.round(r.x-novo.width/2),Math.round(base-novo.height));return}
   const poeira=(k,larg,n)=>{for(let i=0;i<n;i++){const a=i/n*6.283+i,d=larg*(.35+.75*k),px=r.x+Math.cos(a)*d,py=base-3+Math.sin(a)*d*.3-k*10*(i%3),s=Math.max(2,Math.round((1-k)*8/2)*2);g.fillStyle=i%2?'#e8dcc0':'#b8a88a';g.globalAlpha=Math.max(0,1-k*k);g.fillRect(Math.round(px-s/2),Math.round(py-s/2),s,s)}g.globalAlpha=1};
   if(o<.4){const velho=fortes[r.dono][Math.max(0,r.nivel-2)],tr=Math.floor(o*30)%2?1:-1;sombra(r.x,base,velho.width*.42);g.drawImage(velho,Math.round(r.x-velho.width/2)+tr,Math.round(base-velho.height));poeira(o/.4,velho.width*.5,10);return}
@@ -408,24 +435,32 @@ function desenhaHUD(){const E=HUD,eu=civs[JOGADOR],W=cv.width,H=cv.height,bar=P.
   for(const [r,n,lut] of meus){const nome=r.nome+' '+fmt(n),w=24+nome.length*6+12;nove(g,'UI2',3,4*E,ya,w,fx.h,12,3,E);const my=ya+fx.h*E/2;g.fillStyle=TINTA;g.fillRect(18*E,my-3*E,6*E,6*E);g.fillStyle=r.dono>=0?hex(civs[r.dono].cor):'#968c7d';g.fillRect(19*E,my-2*E,4*E,4*E);
     texto(g,nome,28*E,my-3*E,E,lut?'#96281e':TINTA,null);ya+=(fx.h+4)*E}
   // base de baixo: tamanho do ataque e compras
-  const sel=regs[selecionada],iw=2*(placa.w+3)+7+5*(slot.w+4)-4,dw=iw+24,dh=slot.h+7+11+12,dx=Math.round(W/2-dw*E/2),dy=H-(dh+4)*E;nove(g,'UI2',0,dx,dy,dw,dh,14,10,E);
+  const sel=regs[selecionada],iw=2*(placa.w+3)+7+3*(slot.w+4)-4,dw=iw+24,dh=slot.h+7+11+12,dx=Math.round(W/2-dw*E/2),dy=H-(dh+4)*E;nove(g,'UI2',0,dx,dy,dw,dh,14,10,E);
   let x=dx+12*E;const ys=dy+7*E;
   CFG.fracoes.forEach((f,i)=>{const px=x+(i%2)*(placa.w+3)*E,yy=ys+(2+(i>>1)*(placa.h+2))*E;pecaXY(g,'UI',3,px,yy,E);if(i===fracI){g.fillStyle='rgba(246,204,70,.85)';g.fillRect(px+3*E,yy+3*E,(placa.w-6)*E,(placa.h-6)*E)}
     texto(g,Math.round(f*100)+'%',px+(placa.w/2+1)*E,yy+(placa.h/2-3)*E,E,TINTA,null,true);botoes.push({x:px,y:yy,w:placa.w*E,h:placa.h*E,f:()=>fracI=i})});
   x+=(2*(placa.w+3)+7)*E;
-  const meu=pv(JOGADOR),compras=[[eu.tropa,0,CFG.custoTropa,'T',acaoTropa,eu.ouro>=CFG.custoTropa],['FT',sel&&sel.dono===JOGADOR?Math.min(3,sel.nivel):2,sel&&sel.dono===JOGADOR&&sel.nivel<4?custoF(JOGADOR,sel.nivel):0,'F',acaoForte,sel&&sel.dono===JOGADOR&&sel.nivel<4&&eu.ouro>=custoF(JOGADOR,sel.nivel)],
-    [meu.predio[0],meu.predio[1],CFG.custoSilo,'S',acaoSilo,sel&&sel.dono===JOGADOR&&!sel.silo&&eu.ouro>=CFG.custoSilo],[meu.icone[0],meu.icone[1],CFG.custoBomba,'B',acaoBomba,mirando||!podeBomba(JOGADOR,null)],[meu.guerra[0],meu.guerra[1],CFG.custoNavio,'N',acaoNavio,!podeNavio(JOGADOR,sel)]];
-  for(const [grp,i,preco,tecla,f,pode] of compras){pecaXY(g,'UI',pode?2:1,x,ys,E);const q=P[grp][i],k=Math.min((slot.w-10)/q.w,(slot.h-10)/q.h)*E;if(!pode)g.globalAlpha=.55;g.drawImage(atlas,q.x,q.y,q.w,q.h,Math.round(x+slot.w*E/2-q.w*k/2),Math.round(ys+slot.h*E/2-q.h*k/2),Math.round(q.w*k),Math.round(q.h*k));g.globalAlpha=1;
-    const sp=preco?fmt(preco):'-',w=(9+sp.length*6)*E;moedinha(x+slot.w*E/2-w/2,ys+(slot.h+3)*E,E);texto(g,sp,x+slot.w*E/2-w/2+9*E,ys+(slot.h+3)*E,E,'#ffde6e',ESC);texto(g,tecla,x+4*E,ys+3*E,E,CLARO,ESC);
-    botoes.push({x,y:ys,w:slot.w*E,h:slot.h*E,f});x+=(slot.w+4)*E}
+  const meu=pv(JOGADOR),dele=sel&&sel.dono===JOGADOR;let dicaB=null;
+  const casa=(x,ys,grp,i,preco,tecla,f,pode,feito,dica)=>{pecaXY(g,'UI',pode||feito?2:1,x,ys,E);const q=P[grp][i],k=Math.min((slot.w-10)/q.w,(slot.h-10)/q.h)*E;if(!pode&&!feito)g.globalAlpha=.55;g.drawImage(atlas,q.x,q.y,q.w,q.h,Math.round(x+slot.w*E/2-q.w*k/2),Math.round(ys+slot.h*E/2-q.h*k/2),Math.round(q.w*k),Math.round(q.h*k));g.globalAlpha=1;
+    if(feito){const cx=x+(slot.w-11)*E,cy=ys+(slot.h-10)*E;g.fillStyle='#1a1410';g.fillRect(cx-E,cy-E,10*E,9*E);g.fillStyle='#4ad04a';for(let j=0;j<3;j++)g.fillRect(cx+j*E,cy+(3+j)*E,2*E,2*E);for(let j=0;j<5;j++)g.fillRect(cx+(3+j)*E,cy+(5-j)*E,2*E,2*E)}
+    else{const sp=preco?fmt(preco):'-',w=(9+sp.length*6)*E;moedinha(x+slot.w*E/2-w/2,ys+(slot.h+3)*E,E);texto(g,sp,x+slot.w*E/2-w/2+9*E,ys+(slot.h+3)*E,E,pode?'#ffde6e':'#c8a890',ESC)}
+    texto(g,tecla,x+4*E,ys+3*E,E,CLARO,ESC);botoes.push({x,y:ys,w:slot.w*E,h:slot.h*E,f});if(dica&&rato.x>=x&&rato.x<x+slot.w*E&&rato.y>=ys&&rato.y<ys+slot.h*E)dicaB=[dica,x+slot.w*E/2,ys]};
+  for(const [grp,i,preco,tecla,f,pode] of [[eu.tropa,0,CFG.custoTropa,'T',acaoTropa,eu.ouro>=CFG.custoTropa],[meu.icone[0],meu.icone[1],CFG.custoBomba,'B',acaoBomba,mirando||!podeBomba(JOGADOR,null)],[meu.guerra[0],meu.guerra[1],CFG.custoNavio,'N',acaoNavio,!podeNavio(JOGADOR,sel)]]){casa(x,ys,grp,i,preco,tecla,f,pode,false);x+=(slot.w+4)*E}
+  // painel da terra selecionada: forte, as quatro construções (com as vagas) e o prédio do especial
+  let dhp=0;if(dele&&!mirando){const pw=6*(slot.w+4)-4+12+24,ph=slot.h+7+11+20;dhp=ph+2;const px=Math.round(W/2-pw*E/2),py=dy-(ph+2)*E,yb=py+15*E;nove(g,'UI2',0,px,py,pw,ph,14,10,E);let bx=px+12*E;
+    casa(bx,yb,'FT',Math.min(3,sel.nivel),sel.nivel<4?custoF(JOGADOR,sel.nivel):0,'F',acaoForte,sel.nivel<4&&eu.ouro>=custoF(JOGADOR,sel.nivel),sel.nivel>=4,'FORTE: MAIS DEFESA');bx+=(slot.w+4+6)*E;
+    const nv=vagas(sel),nu=usadas(sel),cx=bx+(4*(slot.w+4)-4)*E/2;for(let j=0;j<nv;j++){const qx=Math.round(cx+(j-nv/2)*9*E);g.fillStyle='#1a1410';g.fillRect(qx,py+5*E,7*E,7*E);g.fillStyle=j<nu?'#ffde6e':'#5a463a';g.fillRect(qx+E,py+6*E,5*E,5*E)}
+    for(const k in OBRAS){const o=OBRAS[k];casa(bx,yb,'OC',o.peca,custoO(JOGADOR,k),o.tecla,()=>acaoObra(k),!podeObra(JOGADOR,sel,k),sel.obras[k]!=null,o.dica);bx+=(slot.w+4)*E}bx+=6*E;
+    casa(bx,yb,meu.predio[0],meu.predio[1],CFG.custoSilo,'S',acaoSilo,!sel.silo&&eu.ouro>=CFG.custoSilo,sel.silo,'LIBERA '+meu.nomeEsp)}
+  if(dicaB){const [s,cx,cy]=dicaB,w=s.length*6+14;nove(g,'UI2',2,Math.round(cx-w*E/2),cy-24*E,w,19,10,10,E);texto(g,s,cx,cy-18*E,E,'#96e896',ESC,true)}
   // avisos (meio, embaixo do relógio) e dica da região sob o mouse
   let yv=(sino.h+bar.h+34)*E;if(W<1250)yv=Math.max(yv,yg+4*E);for(const a of avisos.slice(-4)){g.globalAlpha=Math.min(1,a.t);texto(g,a.s,W/2,yv,E,a.cor,ESC,true);g.globalAlpha=1;yv+=11*E}
   const r=regs[sobre];if(r&&!intro&&rato.x>=0&&!rato.arrastou&&!botoes.some(b=>rato.x>=b.x&&rato.x<b.x+b.w&&rato.y>=b.y&&rato.y<b.y+b.h)){const dono=r.dono>=0?civs[r.dono].nome:'TRIBO LIVRE',meu=r.dono===JOGADOR,m=podeAtacar(JOGADOR,r),def=defesaDe(r),atq=Math.floor(eu.tropas*CFG.fracoes[fracI]*(pv(JOGADOR).ataque||1)),l1=r.nome+' ('+(meu?'SUA':dono)+')';let l2,l3,c3;
     if(mirando){l2='FORTE '+r.nivel+'  DEFESA '+fmt(def);const pb=podeBomba(JOGADOR,r);l3=pb||'CLIQUE: LANÇAR A BOMBA';c3=pb?'#ff9a7a':'#ffde6e'}
-    else if(meu){l2='DEFESA '+fmt(def)+'  +'+(CFG.ouroPorRegiao+CFG.ouroPorNivel*r.nivel)+' OURO/S';l3=r.nivel<4?'F: FORTE ('+fmt(custoF(JOGADOR,r.nivel))+')':'FORTE NO MÁXIMO';c3='#96e896'}
+    else if(meu){l2='DEFESA '+fmt(def)+'  +'+(CFG.ouroPorRegiao+CFG.ouroPorNivel*r.nivel)+' OURO/S';l3=selecionada===r.id?'CONSTRUA EMBAIXO':'CLIQUE PARA CONSTRUIR';c3='#96e896'}
     else if(m){l2='FORTE '+r.nivel+'  DEFESA '+fmt(def);l2='DEFESA '+fmt(def);l3=m==='PROTEGIDA'?'PROTEGIDA '+Math.ceil(CFG.protecao-tempo)+'S':m;c3='#ff9a7a'}
     else{l2=fmt(atq)+' X '+fmt(def);l3=atq>def?'VENCE':'PERDE';c3=atq>def?'#96e896':'#ff9a7a'}
-    const w=Math.max(l1.length,l2.length,l3.length)*6+10,tx=Math.max(0,Math.min(W-(w+6)*E,rato.x+14)),ty=Math.min(H-(dh+50)*E,rato.y+16);nove(g,'UI2',2,tx,ty,w,40,10,10,E);texto(g,l1,tx+6*E,ty+6*E,E,r.dono>=0?hex(civs[r.dono].cor.map(v=>Math.min(255,v*1.25+40))):CLARO,ESC);texto(g,l2,tx+6*E,ty+17*E,E,CLARO,ESC);texto(g,l3,tx+6*E,ty+28*E,E,c3,ESC)}
+    const w=Math.max(l1.length,l2.length,l3.length)*6+10,tx=Math.max(0,Math.min(W-(w+6)*E,rato.x+14)),ty=Math.min(H-(dh+dhp+50)*E,rato.y+16);nove(g,'UI2',2,tx,ty,w,40,10,10,E);texto(g,l1,tx+6*E,ty+6*E,E,r.dono>=0?hex(civs[r.dono].cor.map(v=>Math.min(255,v*1.25+40))):CLARO,ESC);texto(g,l2,tx+6*E,ty+17*E,E,CLARO,ESC);texto(g,l3,tx+6*E,ty+28*E,E,c3,ESC)}
   if(intro&&!fim){g.fillStyle='rgba(10,8,6,.62)';g.fillRect(0,0,W,H);const L=[['VOCÊ É '+eu.nome+', A COR DESTA FAIXA',hex(eu.cor.map(v=>Math.min(255,v*1.2+50)))],['',0],['ONDE ESTOU: SUAS TERRAS TÊM A BORDA DA SUA',CLARO],['COR. A SETA VOCÊ MARCA A SUA CAPITAL (TECLA C).',CLARO],['',0],['TROPAS: A RESERVA ENCHE SOZINHA. MAIS TERRAS',CLARO],['E FORTES MAIORES AUMENTAM O LIMITE.',CLARO],['',0],['OURO: CADA TERRA RENDE OURO POR SEGUNDO.',CLARO],['GASTE EMBAIXO: TROPA, FORTE, SILO, BOMBA, NAVIO.',CLARO],['',0],['ATACAR: ESCOLHA O % E CLIQUE NUMA TERRA VIZINHA.',CLARO],['SE O SEU ATAQUE FOR MAIOR QUE A DEFESA DELA,',CLARO],['VOCÊ VENCE. PLACA VERDE: VENCE. VERMELHA: PERDE.',CLARO],['',0],['DEFENDER: A DEFESA É O FORTE MAIS 30% DA SUA',CLARO],['RESERVA. NÃO GASTE TUDO ATACANDO.',CLARO],['',0],['VENCER: 60% DO MUNDO, OU MAIS TERRAS AOS 35 MIN.',CLARO]];
     const cw=50*6+24,ch=L.length*10+44,cx=Math.round(W/2-cw*E/2),cy=Math.round(H/2-ch*E/2);nove(g,'UI2',2,cx,cy,cw,ch,10,10,E);g.fillStyle=hex(eu.cor);g.fillRect(cx+10*E,cy+8*E,(cw-20)*E,13*E);g.fillStyle='rgba(255,255,255,.25)';g.fillRect(cx+10*E,cy+8*E,(cw-20)*E,E);
     L.forEach(([s,c],i)=>{if(s)texto(g,s,i?cx+12*E:W/2,cy+(i?16:11)*E+i*10*E,E,i?c:'#fff',ESC,!i)});texto(g,tempo>0?'CLIQUE PARA VOLTAR AO JOGO':'CLIQUE PARA COMEÇAR',W/2,cy+(ch-16)*E,E,Math.floor(performance.now()/400)%2?'#ffde6e':'#96e896',ESC,true)}
@@ -438,5 +473,5 @@ function laco(agora){const dt=Math.min(.1,(agora-antes)/1000||0);antes=agora;
   // rolar a câmera encostando o mouse na borda não: só arrastar. Região sob o mouse:
   sobre=rato.arrastou?-1:regiaoEm(rato.x,rato.y);
   desenhaMundo();desenhaHUD();requestAnimationFrame(laco)}
-window.G={escolhe,get escolha(){return escolha},abreEscolha:()=>novaPartida(),POVOS,get jogador(){return JOGADOR},get regs(){return regs},get civs(){return civs},get exercitos(){return exercitos},get lutas(){return lutas},get bombas(){return bombas},get navios(){return navios},compraNavio,moveNavio,caminho,tipoEm,get explosoes(){return explosoes},constroiSilo,lancaBomba,podeBomba,get tempo(){return tempo},get fim(){return fim},cam,CFG,passo,ataca,evoluiForte,compraTropa,novaPartida:()=>novaPartida(true),teto,renda,defesaDe,podeAtacar,set vel(v){vel=v},set pausa(v){pausa=v},set intro(v){intro=v},get guia(){return guia}};
+window.G={escolhe,OBRAS,constroi,podeObra,acaoObra,set sel(v){selecionada=v},get escolha(){return escolha},abreEscolha:()=>novaPartida(),POVOS,get jogador(){return JOGADOR},get regs(){return regs},get civs(){return civs},get exercitos(){return exercitos},get lutas(){return lutas},get bombas(){return bombas},get navios(){return navios},compraNavio,moveNavio,caminho,tipoEm,get explosoes(){return explosoes},constroiSilo,lancaBomba,podeBomba,get tempo(){return tempo},get fim(){return fim},cam,CFG,passo,ataca,evoluiForte,compraTropa,novaPartida:()=>novaPartida(true),teto,renda,defesaDe,podeAtacar,set vel(v){vel=v},set pausa(v){pausa=v},set intro(v){intro=v},get guia(){return guia}};
 inicia().catch(e=>{console.error('[jogo]',e);g.fillStyle='#fff';g.font='16px monospace';g.fillText('Erro ao carregar: '+e,20,40)});

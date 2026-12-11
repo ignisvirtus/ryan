@@ -40,7 +40,7 @@ for y,x in cand[:260000]:
 # atlas: todas as peças num PNG, com a caixa de cada uma
 grupos=dict(R=folha3('p_romano',esc=1),OF=folha3('p_oficial',esc=1),N=folha3('p_nordico2',esc=1),D=folha3('p_deserto',esc=1),M=folha3('p_mago',esc=1),FT=folha_obj('o_forte',4,esc=1),
             NAV=folha3('o_navios',cols=2,lins=2,esc=1),OB=folha_obj('o_fim',8,esc=1),NAT=folha_obj('o_natureza',8,esc=1,limpa=False),UI=folha_obj('o_hud',8,esc=1),UI2=folha_obj('o_hud2',4,esc=1),
-            PV=folha_obj('o_povos',8,esc=1,limpa=False),NV=folha_obj('o_navios2',8,esc=1,limpa=False,roxo=True))
+            PV=folha_obj('o_povos',8,esc=1,limpa=False),NV=folha_obj('o_navios2',8,esc=1,limpa=False,roxo=True),OC=folha_obj('o_obras',8,esc=1))
 AW=1024; x=y=lin=0; pos={}
 for g,fs in grupos.items():
     pos[g]=[]
