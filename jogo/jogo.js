@@ -30,10 +30,10 @@ const CFG={
 let JOGADOR=0;
 // ================= povos: cada um com sua vantagem, seus barcos e seu especial (todos equivalentes à bomba) =================
 const POVOS={
-  R:{nome:'CIDADE',lema:'FORTES',transp:['NAV',2],guerra:['NAV',2],predio:['OB',5],icone:['OB',4],esp:'bomba',nomeEsp:'BOMBA',forteDef:1.25,forteCusto:.7},
-  N:{nome:'NÓRDICOS',lema:'MAR',portoCusto:.5,transp:['NV',0],guerra:['NV',4],predio:['PV',0],icone:['PV',1],esp:'martelo',nomeEsp:'MARTELO DE THOR',velMar:1.45,danoNoMar:.5,saque:700,ataque:1.2,cresce:1.08},
-  D:{nome:'DESERTO',lema:'VELOZ',transp:['NV',1],guerra:['NV',5],predio:['PV',4],icone:['PV',5],esp:'tornado',nomeEsp:'TEMPESTADE DE AREIA',velTerra:1.35,cresce:1.15,ataque:1.15},
-  M:{nome:'MAGIA',lema:'OURO',transp:['NV',2],guerra:['NV',6],predio:['OB',7],icone:['OB',0],esp:'dragao',nomeEsp:'DRAGÃO',sobra:.95,ouro:1.15,ataque:1.05,longe:true}};
+  R:{nome:'CIDADE',lema:'FORTES',transp:['NAV',2],guerra:['NAV',2],predio:['OB',5],icone:['OB',4],esp:'bomba',nomeEsp:'BOMBA',forteDef:1.15,forteCusto:.8},
+  N:{nome:'NÓRDICOS',lema:'MAR',portoCusto:.5,transp:['NV',0],guerra:['NV',4],predio:['PV',0],icone:['PV',1],esp:'martelo',nomeEsp:'MARTELO DE THOR',velMar:1.45,danoNoMar:.5,saque:700,ataque:1.12,cresce:1.05},
+  D:{nome:'DESERTO',lema:'VELOZ',transp:['NV',1],guerra:['NV',5],predio:['PV',4],icone:['PV',5],esp:'tornado',nomeEsp:'TEMPESTADE DE AREIA',velTerra:1.35,cresce:1.15,ataque:1.2},
+  M:{nome:'MAGIA',lema:'OURO',transp:['NV',2],guerra:['NV',6],predio:['OB',7],icone:['OB',0],esp:'dragao',nomeEsp:'DRAGÃO',sobra:.95,ouro:1.2,ataque:1.15,longe:true}};
 const pv=civ=>POVOS[(civs[civ]||{}).tropa]||POVOS.R;
 const custoF=(civ,n)=>Math.round((CFG.custoForte[n]||0)*(pv(civ).forteCusto||1)/50)*50;
 // o povo vem do lugar onde a civilização nasce (floresta fica com os nórdicos até existir o povo da selva)
@@ -64,6 +64,23 @@ const NEUTRO=[150,140,125];
 const SILABAS=['VAL','DOR','MIR','TAN','KOR','ESH','ULA','BRAN','TEL','OSS','GAR','LUN','PED','RIO','SAL','VEN','ZAR','NOR','AMB','CAL','FEN','HAL','ITA','JOR'];
 const nomeRegiao=i=>SILABAS[(i*7+3)%SILABAS.length]+SILABAS[(i*13+5)%SILABAS.length].toLowerCase().toUpperCase();
 
+// capitais espalhadas e justas: cada civilização fica com uma fatia parecida de terras próximas (terra vizinha vale 1 passo, por mar 2,5)
+const JUSTO={exp:0,vari:4,comp:4,povo:.3,perto:1,ilha:1,iter:20000,val:null,cmp:null};
+function sorteiaCapitais(){const R=M.regioes,n=R.length,K=M.civs.length,D=[],np=Object.keys(POVOS).length;
+  for(let s=0;s<n;s++){const d=new Array(n).fill(99);d[s]=0;let mud=true;while(mud){mud=false;for(let i=0;i<n;i++){if(d[i]>90)continue;for(const v of R[i].terra)if(d[i]+1<d[v]){d[v]=d[i]+1;mud=true}for(const v of R[i].mar)if(d[i]+2.5<d[v]){d[v]=d[i]+2.5;mud=true}}}D.push(d)}
+  let sem=20261;const rnd=()=>(sem=(sem*1103515245+12345)&0x7fffffff)/0x7fffffff;
+  const nota=S=>{const val=new Array(K).fill(0),pov={};let perto=99,ilha=0;
+    for(let i=0;i<n;i++){let m=99,c=[];for(let k=0;k<K;k++){const d=D[S[k]][i];if(d<m-.01){m=d;c=[k]}else if(d<m+.01)c.push(k)}for(const k of c)val[k]+=Math.pow(1+m,-JUSTO.exp)/c.length}
+    for(let a=0;a<K;a++){for(let b=a+1;b<K;b++)perto=Math.min(perto,D[S[a]][S[b]]);const r=R[S[a]],p=POVO_DO_BIOMA[r.bioma]||'R';pov[p]=(pov[p]||0)+1;if(r.terra.length<2)ilha++;if(r.area<30000)ilha++}
+    const med=val.reduce((a,b)=>a+b,0)/K;let vr=0,des=0;for(const v of val)vr+=(v-med)*(v-med);for(const p in POVOS)des+=Math.abs((pov[p]||0)-K/np);JUSTO.val=val;
+    const cmp=S.map(a=>{let c=0;for(const b of S)if(b!==a)c+=1/(D[a][b]*D[a][b]);return c}),mc=cmp.reduce((a,b)=>a+b,0)/K;let vc=0;for(const v of cmp)vc+=(v-mc)*(v-mc);JUSTO.cmp=cmp;
+    return -vr*JUSTO.vari-vc*JUSTO.comp-des*JUSTO.povo+Math.min(perto,2)*JUSTO.perto-ilha*JUSTO.ilha};
+  let S=[0];while(S.length<K){let b=-1,bd=-1;for(let i=0;i<n;i++){if(S.includes(i))continue;const d=Math.min(...S.map(s=>D[s][i]));if(d>bd){bd=d;b=i}}S.push(b)}
+  let a=nota(S);for(let it=0;it<JUSTO.iter;it++){const k=Math.floor(rnd()*K),v=Math.floor(rnd()*n);if(S.includes(v))continue;const ant=S[k];S[k]=v;const b=nota(S);if(b>a)a=b;else S[k]=ant}
+  for(const r of R){r.capital=false;r.dono=-1}S.forEach((id,k)=>{R[id].capital=true;R[id].dono=k});nota(S)}
+
+function refazCapitais(){sorteiaCapitais();for(const r of M.regioes)if(r.capital&&r.dono>=0){M.civs[r.dono].tropa=POVO_DO_BIOMA[r.bioma]||'R';M.civs[r.dono].nome=nomeRegiao(r.id)}}
+
 // ================= carga =================
 const carregaImg=u=>new Promise((ok,er)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=er;i.src=u});
 async function inicia(){
@@ -75,7 +92,7 @@ async function inicia(){
   for(let i=0,p=0;i<regId.length;i++,p+=4){regId[i]=d[p]|(d[p+1]<<8);faixa[i]=d[p+2]}
   camadaDono=document.createElement('canvas');camadaDono.width=M.w;camadaDono.height=M.h;gDono=camadaDono.getContext('2d');
   mini=document.createElement('canvas');mini.width=132;mini.height=88;gMini=mini.getContext('2d');
-  for(const r of M.regioes)if(r.capital&&r.dono>=0){M.civs[r.dono].tropa=POVO_DO_BIOMA[r.bioma]||'R';M.civs[r.dono].nome=nomeRegiao(r.id)}
+  refazCapitais();
   preparaPecas();montaGrade();ajusta();novaPartida();
   addEventListener('resize',ajusta);ligaControles();requestAnimationFrame(laco)}
 function novaPartida(direto){escolha=!direto;if(escolha&&M){cam.z=Math.max(cv.width/M.w,cv.height/M.h);cam.x=M.w/2-cv.width/cam.z/2;cam.y=M.h/2-cv.height/cam.z/2;prende()}
@@ -490,5 +507,5 @@ function laco(agora){const dt=Math.min(.1,(agora-antes)/1000||0);antes=agora;
   // rolar a câmera encostando o mouse na borda não: só arrastar. Região sob o mouse:
   sobre=rato.arrastou?-1:regiaoEm(rato.x,rato.y);
   desenhaMundo();desenhaHUD();requestAnimationFrame(laco)}
-window.G={escolhe,set obs(v){obs=v},ARMAS,compraArma,podeArma,get flechas(){return flechas},OBRAS,constroi,podeObra,acaoObra,set sel(v){selecionada=v},get escolha(){return escolha},abreEscolha:()=>novaPartida(),POVOS,get jogador(){return JOGADOR},get regs(){return regs},get civs(){return civs},get exercitos(){return exercitos},get lutas(){return lutas},get bombas(){return bombas},get navios(){return navios},compraNavio,moveNavio,caminho,tipoEm,get explosoes(){return explosoes},constroiSilo,lancaBomba,podeBomba,get tempo(){return tempo},get fim(){return fim},cam,CFG,passo,ataca,evoluiForte,compraTropa,novaPartida:()=>novaPartida(true),teto,renda,defesaDe,podeAtacar,set vel(v){vel=v},set pausa(v){pausa=v},set intro(v){intro=v},get guia(){return guia}};
+window.G={escolhe,JUSTO,refaz:()=>{refazCapitais();preparaPecas();novaPartida()},set obs(v){obs=v},ARMAS,compraArma,podeArma,get flechas(){return flechas},OBRAS,constroi,podeObra,acaoObra,set sel(v){selecionada=v},get escolha(){return escolha},abreEscolha:()=>novaPartida(),POVOS,get jogador(){return JOGADOR},get regs(){return regs},get civs(){return civs},get exercitos(){return exercitos},get lutas(){return lutas},get bombas(){return bombas},get navios(){return navios},compraNavio,moveNavio,caminho,tipoEm,get explosoes(){return explosoes},constroiSilo,lancaBomba,podeBomba,get tempo(){return tempo},get fim(){return fim},cam,CFG,passo,ataca,evoluiForte,compraTropa,novaPartida:()=>novaPartida(true),teto,renda,defesaDe,podeAtacar,set vel(v){vel=v},set pausa(v){pausa=v},set intro(v){intro=v},get guia(){return guia}};
 inicia().catch(e=>{console.error('[jogo]',e);g.fillStyle='#fff';g.font='16px monospace';g.fillText('Erro ao carregar: '+e,20,40)});
