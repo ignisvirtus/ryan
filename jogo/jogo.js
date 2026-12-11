@@ -31,13 +31,15 @@ let JOGADOR=0;
 // ================= povos: cada um com sua vantagem, seus barcos e seu especial (todos equivalentes à bomba) =================
 const POVOS={
   R:{nome:'CIDADE',lema:'FORTES',transp:['NAV',2],guerra:['NAV',2],predio:['OB',5],icone:['OB',4],esp:'bomba',nomeEsp:'BOMBA',forteDef:1.15,forteCusto:.8},
-  N:{nome:'NÓRDICOS',lema:'MAR',portoCusto:.5,transp:['NV',0],guerra:['NV',4],predio:['PV',0],icone:['PV',1],esp:'martelo',nomeEsp:'MARTELO DE THOR',velMar:1.45,danoNoMar:.5,saque:700,ataque:1.12,cresce:1.05},
+  N:{nome:'NÓRDICOS',lema:'MAR',portoCusto:.5,transp:['NV',0],guerra:['NV',4],predio:['PV',0],icone:['PV',1],esp:'martelo',nomeEsp:'MARTELO DE THOR',velMar:1.45,danoNoMar:.5,saque:700,ataque:1.1},
   D:{nome:'DESERTO',lema:'VELOZ',transp:['NV',1],guerra:['NV',5],predio:['PV',4],icone:['PV',5],esp:'tornado',nomeEsp:'TEMPESTADE DE AREIA',velTerra:1.35,cresce:1.15,ataque:1.2},
-  M:{nome:'MAGIA',lema:'OURO',transp:['NV',2],guerra:['NV',6],predio:['OB',7],icone:['OB',0],esp:'dragao',nomeEsp:'DRAGÃO',sobra:.95,ouro:1.2,ataque:1.15,longe:true}};
+  M:{nome:'MAGIA',lema:'OURO',transp:['NV',2],guerra:['NV',6],predio:['OB',7],icone:['OB',0],esp:'dragao',nomeEsp:'DRAGÃO',sobra:.95,ouro:1.2,ataque:1.15,longe:true},
+  S:{nome:'SELVA',lema:'EMBOSCADA',transp:['PV2',4],guerra:['PV2',5],predio:['PV2',0],icone:['PV2',1],esp:'serpente',nomeEsp:'SERPENTE GIGANTE',emboscada:.15,cresce:1.08,ataque:1.05},
+  T:{nome:'MONTANHA',lema:'ARQUEIROS',transp:['PV2',6],guerra:['PV2',7],predio:['PV2',3],icone:['AR',5],esp:'avalanche',nomeEsp:'AVALANCHE',ataque:1.2,cresce:1.08,forteDef:1.1,longe:'#f0e6c8'}};
 const pv=civ=>POVOS[(civs[civ]||{}).tropa]||POVOS.R;
 const custoF=(civ,n)=>Math.round((CFG.custoForte[n]||0)*(pv(civ).forteCusto||1)/50)*50;
 // o povo vem do lugar onde a civilização nasce (floresta fica com os nórdicos até existir o povo da selva)
-const POVO_DO_BIOMA={neve:'N',tundra:'N',floresta:'N',deserto:'D',estepe:'D',roxo:'M',grama:'R',selva:'R',rocha:'R'};
+const POVO_DO_BIOMA={neve:'N',tundra:'N',floresta:'N',deserto:'D',estepe:'T',roxo:'M',grama:'R',selva:'S',rocha:'T'};
 let escolha=true,escSob=-1,obs=false;   // obs: partida só de bots, pra medir equilíbrio
 // construções: cada terra tem poucas vagas (2, capital 3); tudo se compra só com ouro e cada uma faz uma coisa
 const OBRAS={fab:{custo:2500,ouro:6,peca:0,tecla:'G',dica:'+6 OURO/S'},quartel:{custo:2000,teto:1500,peca:1,tecla:'Q',dica:'+1500 TROPAS'},porto:{custo:1500,peca:2,tecla:'O',dica:'ATAQUE POR MAR E NAVIOS'},muralha:{custo:1500,defesa:900,peca:3,tecla:'M',dica:'+900 DEFESA'},
@@ -84,7 +86,7 @@ function refazCapitais(){sorteiaCapitais();for(const r of M.regioes)if(r.capital
 // ================= carga =================
 const carregaImg=u=>new Promise((ok,er)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=er;i.src=u});
 async function inicia(){
-  const [j,im1,im2,im3]=await Promise.all([fetch('dados/mundo.json?v=4').then(r=>r.json()),carregaImg('dados/mundo.png?v=4'),carregaImg('dados/regioes.png?v=4'),carregaImg('dados/atlas.png?v=4')]);
+  const [j,im1,im2,im3]=await Promise.all([fetch('dados/mundo.json?v=6').then(r=>r.json()),carregaImg('dados/mundo.png?v=6'),carregaImg('dados/regioes.png?v=6'),carregaImg('dados/atlas.png?v=6')]);
   M=j;terreno=im1;atlas=im3;
   // mapa de regiões -> vetores (id por ponto e distância à borda)
   const c=document.createElement('canvas');c.width=M.w;c.height=M.h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im2,0,0);
@@ -220,7 +222,7 @@ const cercada=r=>navios.some(n=>n.sitia===r.id&&n.civ!==r.dono);
 function defesaDe(r,cat){const k=(cat?.5:1)*(cercada(r)?.5:1);return r.dono<0?r.guarda*(k<1?.5+k/2:1):((CFG.bonusForte[r.nivel]+(r.obras.muralha!=null?OBRAS.muralha.defesa:0))*(pv(r.dono).forteDef||1)*k*(r.capital?CFG.capitalDef:1)+civs[r.dono].tropas*CFG.parteDefesa)*(civs[r.dono].regioes<=CFG.redutoAte?CFG.reduto:1)}
 function chega(e){const alvo=regs[e.para];
   if(alvo.dono===e.civ){civs[e.civ].tropas+=e.n;return}                 // já era nossa quando chegou: reforço volta pra reserva
-  if(alvo.dono>=0&&alvo.obras.torre!=null){const m=Math.floor(e.n*.15);e.n-=m;flutua.push({x:alvo.x,y:alvo.y-58,s:'-'+fmt(m),cor:'#ff9a7a',t:0});flechas.push({x:alvo.x,y:alvo.y,t:0})}
+  const perde=alvo.dono>=0?(alvo.obras.torre!=null?.15:0)+(pv(alvo.dono).emboscada||0):0;if(perde){const m=Math.floor(e.n*perde);e.n-=m;flutua.push({x:alvo.x,y:alvo.y-58,s:'-'+fmt(m),cor:'#ff9a7a',t:0});flechas.push({x:alvo.x,y:alvo.y,t:0})}
   lutas.push({civ:e.civ,para:e.para,n:e.n,def:defesaDe(alvo,e.cat),dono:alvo.dono,t:0,cat:e.cat,ari:e.ari});alvo.luta=true}
 function resolve(l){const alvo=regs[l.para],at=civs[l.civ];alvo.luta=lutas.some(o=>o!==l&&o.para===l.para);
   if(alvo.dono===l.civ){at.tropas+=l.n;return}
@@ -330,7 +332,7 @@ function clique(x,y){
   if(!ataca(JOGADOR,id,CFG.fracoes[fracI]))aviso('TROPAS DE MENOS','#ff9a7a')}
 
 // ================= desenho do mundo =================
-const QUADROS={R:{anda:[1,2,3],bate:[4,5]},D:{anda:[1,2,3],bate:[4,5]},M:{anda:[1,2,3],bate:[4,5]},N:{anda:[0,1],bate:[2,3]}};
+const QUADROS={R:{anda:[1,2,3],bate:[4,5]},D:{anda:[1,2,3],bate:[4,5]},M:{anda:[1,2,3],bate:[4,5]},S:{anda:[1,2,3],bate:[4,5]},T:{anda:[1,2,3],bate:[4,5]},N:{anda:[0,1],bate:[2,3]}};
 function desenhaMundo(){
   const z=cam.z,vw=cv.width/z,vh=cv.height/z;g.fillStyle='#1c6270';g.fillRect(0,0,cv.width,cv.height);
   g.save();g.imageSmoothingEnabled=z<1;g.scale(z,z);g.translate(-Math.round(cam.x*z)/z,-Math.round(cam.y*z)/z);
@@ -366,7 +368,7 @@ function desenhaMundo(){
   for(const l of lutas){const r=regs[l.para];if(r.x<x0||r.x>x1||r.y<y0||r.y>y1)continue;const qa=QUADROS[civs[l.civ].tropa],td=l.dono>=0?civs[l.dono].tropa:'D',qd=QUADROS[td],k=Math.floor(t*5)%2,by=r.y+50;
     for(const [dx,dy,i] of [[-22,0,0],[-40,14,1]])lista.push([by+dy,()=>{sombra(r.x+dx,by+dy,12);peca(g,civs[l.civ].tropa,qa.bate[(k+i)%2],r.x+dx,by+dy,1,true)}]);
     for(const [dx,dy,i] of [[22,1,1],[40,15,0]])lista.push([by+dy,()=>{sombra(r.x+dx,by+dy,12);peca(g,td,qd.bate[(k+i)%2],r.x+dx,by+dy,1,false)}]);
-    for(const [civ,lado] of [[l.civ,-1],[l.dono,1]])if(civ>=0&&pv(civ).longe)lista.push([by+41,()=>{for(let i=0;i<3;i++){const q=(t*2.2+i/3)%1,px=r.x+lado*(34-q*34),py=by-22-Math.sin(q*3.14)*14-i*3;g.fillStyle='#1a1410';g.fillRect(px-3,py-3,6,6);g.fillStyle='#7af0ff';g.fillRect(px-2,py-2,4,4);g.fillStyle='#fff';g.fillRect(px-1,py-1,2,2)}}]);
+    for(const [civ,lado] of [[l.civ,-1],[l.dono,1]])if(civ>=0&&pv(civ).longe)lista.push([by+41,()=>{for(let i=0;i<3;i++){const q=(t*2.2+i/3)%1,px=r.x+lado*(34-q*34),py=by-22-Math.sin(q*3.14)*14-i*3;g.fillStyle='#1a1410';g.fillRect(px-3,py-3,6,6);g.fillStyle=pv(civ).longe===true?'#7af0ff':pv(civ).longe;g.fillRect(px-2,py-2,4,4);g.fillStyle='#fff';g.fillRect(px-1,py-1,2,2)}}]);
     lista.push([by+40,()=>{if(k){g.fillStyle='#fff6c0';g.fillRect(r.x-3,by-26,6,6);g.fillStyle='#ffb030';g.fillRect(r.x-1,by-30,2,14);g.fillRect(r.x-7,by-24,14,2)}}])}
   lista.sort((a,b)=>a[0]-b[0]);for(const o of lista)o[1]();
   for(const f of flechas){const k=f.t/.9;for(let i=0;i<5;i++){const px=f.x+50-i*4-k*40,py=f.y-60+k*85+i*7;if(k<.85){g.fillStyle='#1a1410';g.fillRect(px,py,3,7);g.fillStyle='#f0e6c8';g.fillRect(px+1,py,1,6)}}}
@@ -391,6 +393,9 @@ function desenhaMundo(){
     else if(b.tipo==='martelo'){const al=Math.min(1,k*4);solta('PV',2,ax-18,ay-104,2,false,false,al);solta('PV',2,ax+22,ay-112,2,true,false,al);
       if(k>.45&&Math.floor(t*9)%3===0)solta('PV',3,ax+Math.sin(t*31)*40,ay-40,1,Math.floor(t*7)%2);
       if(k>.93){const q=(k-.93)/.07;solta('PV',1,ax,ay-150*(1-q*q),1,false)}}
+    else if(b.tipo==='serpente'){const tr=Math.sin(t*30)*2*k;for(let i=0;i<6;i++){const q=(t*.9+i/6)%1;g.fillStyle=i%2?'#5a8a3a':'#3a2a1a';g.globalAlpha=(1-q)*k;g.fillRect(ax+Math.cos(i*2.1)*(10+q*38)-3+tr,ay-4-q*10,6,6);g.globalAlpha=1}
+      if(k>.6){const q=Math.min(1,(k-.6)/.3);solta('PV2',1,ax+tr,ay+6,1+q,Math.floor(t*3)%2,false,q)}}
+    else if(b.tipo==='avalanche'){for(let i=0;i<4;i++){const kk=Math.max(0,Math.min(1,k*1.15-i*.05)),mx=b.x0+(ax+(i-1.5)*18-b.x0)*kk,my=b.y0+(ay-b.y0)*kk,alt=Math.sin(Math.PI*kk)*(130+i*14);if(kk<1){sombra(mx,my,8);solta('AR',5,mx,my-alt,1,Math.floor(t*6+i)%2,Math.floor(t*3+i)%2)}}}
     else if(b.tipo==='tornado'){const mx=b.x0+(ax-b.x0)*k,my=b.y0+(ay-b.y0)*k+Math.sin(t*3)*4;sombra(mx,my,20);solta('PV',5+Math.floor(t*8)%2,mx+Math.sin(t*6)*4,my,1,false);
       for(let i=0;i<5;i++){const q=(t*1.5+i/5)%1;g.fillStyle=i%2?'#e0c890':'#b89a60';g.globalAlpha=1-q;g.fillRect(mx+Math.cos(t*7+i*1.3)*(14+q*26)-2,my-6-q*20,4,4);g.globalAlpha=1}}
     else{const mx=b.x0+(ax-b.x0)*k,my=b.y0-26+(ay-b.y0+26)*k,alt=Math.sin(Math.PI*k)*170;sombra(mx,my,10+6*(1-Math.sin(Math.PI*k)));
@@ -398,6 +403,8 @@ function desenhaMundo(){
   for(const x of explosoes){const fade=x.t>2.4?Math.max(0,(3.2-x.t)/.8):1;
     if(x.tipo==='dragao'){for(let i=0;i<22;i++){const q=(x.t*1.3+i*.37)%1,fx=x.x+Math.sin(i*2.4)*(14+i*2.2),fy=x.y+Math.cos(i*1.7)*10-q*(26+i%5*6),s=q<.4?8:q<.75?6:4;g.globalAlpha=fade*(1-q*.7);g.fillStyle=q<.3?'#fff0a0':q<.65?'#ffb030':'#e0401c';g.fillRect(Math.round(fx-s/2),Math.round(fy-s/2),s,s)}g.globalAlpha=1}
     else if(x.tipo==='martelo'){if(x.t<1.1&&Math.floor(x.t*14)%2===0)solta('PV',3,x.x,x.y+4,2,Math.floor(x.t*7)%2);if(x.t<.9)solta('PV',1,x.x,x.y+2,1,false,false,1-x.t/.9);solta('PV',7,x.x,x.y+8,x.t<.4?1:2,false,false,fade*.9)}
+    else if(x.tipo==='serpente'){if(x.t<1.6)solta('PV2',1,x.x+Math.sin(x.t*24)*5,x.y+6,2,Math.floor(x.t*5)%2,false,Math.min(1,(1.6-x.t)*2));solta('PV2',2,x.x,x.y+10,x.t<.4?1:2,Math.floor(x.t*4)%2,false,fade*.85)}
+    else if(x.tipo==='avalanche'){for(let i=0;i<5;i++){const q=Math.min(1,x.t*1.4+i*.08);if(q<1)solta('AR',5,x.x+(i-2)*20+Math.sin(i*3)*8,x.y+10-Math.abs(Math.sin(q*6.3))*24*(1-q),1,i%2,false,1)}solta('AR',7,x.x,x.y+12,2,Math.floor(x.t*5)%2,false,fade*.9)}
     else if(x.tipo==='tornado'){if(x.t<2)solta('PV',5+Math.floor(x.t*10)%2,x.x+Math.sin(x.t*9)*8,x.y+4,2,false,false,Math.min(1,(2-x.t)*2));solta('PV',7,x.x,x.y+8,2,Math.floor(x.t*6)%2,false,fade*.85)}
     else{const e=x.t<.5?1+Math.floor(x.t*4):2;peca(g,'OB',6,x.x,x.y+6,e,false,fade)}}
   g.restore();g.imageSmoothingEnabled=false;
